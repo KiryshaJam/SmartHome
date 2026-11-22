@@ -4,6 +4,8 @@ namespace SmartHome.DTOs;
 
 public class CreateClassParameterDto
 {
+    public bool IsConfiguration { get; set; }
+
     [Required]
     public int ParameterDefinitionId { get; set; }
 

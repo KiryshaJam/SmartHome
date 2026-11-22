@@ -2,6 +2,8 @@ namespace SmartHome.DTOs;
 
 public class UpdateClassParameterDto
 {
+    public bool IsConfiguration { get; set; }
+
     public int? ParameterGroupId { get; set; }
 
     public int SortOrder { get; set; }

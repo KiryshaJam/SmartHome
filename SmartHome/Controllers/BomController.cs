@@ -35,10 +35,25 @@ public class BomController(AppDbContext db) : ControllerBase
     public Task<IActionResult> Save(int id, SpecWrite input) => Write(async () => await service.Save(id, input));
     [HttpPost("modifications")]
     public Task<IActionResult> Modification(ModificationWrite input) => Write(async () => await service.CreateModification(input));
+    [HttpGet("products/{id:int}/characteristics")]
+    public async Task<IActionResult> Characteristics(int id) => Ok(await service.Parameters(id));
+
+    [HttpGet("products/{id:int}/configuration")]
+    public async Task<IActionResult> Configuration(int id) => Ok(await service.ConfigParameters(id));
+
+    [HttpPost("products/{id:int}/variants")]
+    public Task<IActionResult> CatalogVariant(int id, CatalogVariantWrite input) => Write(async () => await service.CreateCatalogVariant(id, input.Values, input.Name));
+
+    [HttpGet("ready-boms")]
+    public async Task<IActionResult> ReadyBoms() => Ok(await db.Set<BomRevision>().AsNoTracking()
+        .Where(x => x.IsConfigured && x.IsFinalized && x.Name != null).OrderByDescending(x => x.Id)
+        .Select(x => new { x.Id, x.Name, x.ProductId }).ToListAsync());
+
     [HttpGet("variants")]
     public async Task<IActionResult> Variants([FromQuery] int? productId) => Ok(await db.Set<BomRevision>().AsNoTracking()
         .Where(x => x.IsConfigured && x.IsFinalized && x.Name != null && (productId == null || x.ProductId == productId))
-        .OrderByDescending(x => x.Id).Select(x => new { x.Id, x.Name, RevisionId = x.SourceRevisionId, x.ProductId, x.CreatedAt }).ToListAsync());
+        .OrderByDescending(x => x.Id).Select(x => new { x.Id, x.Name, RevisionId = x.SourceRevisionId, x.ProductId, x.CreatedAt,
+            CatalogProductId = db.Set<SmartHome.Models.ProductVariant>().Where(v => v.ConfiguredRevisionId == x.Id).Select(v => (int?)v.ProductId).FirstOrDefault() }).ToListAsync());
     [HttpPost("variants")]
     public Task<IActionResult> CreateVariant(VariantWrite input) => Write(async () => await service.CreateVariant(input));
     [HttpPost("preview")]
@@ -50,3 +65,5 @@ public class BomController(AppDbContext db) : ControllerBase
     [HttpGet("variants/{id:int}/totals")]
     public async Task<IActionResult> Totals(int id, [FromQuery] decimal quantity = 1, [FromQuery] int? classId = null) => Ok(await service.Totals(id, quantity, classId));
 }
+
+public record CatalogVariantWrite(string? Name, Dictionary<string, System.Text.Json.JsonElement> Values);

@@ -52,6 +52,7 @@ public class ClassParametersController : ControllerBase
                 ParameterGroupName = x.ParameterGroup != null ? x.ParameterGroup.Name : null,
                 SortOrder = x.SortOrder,
                 IsRequired = x.IsRequired,
+                IsConfiguration = x.IsConfiguration,
                 IsInherited = x.IsInherited,
                 MinNumberValue = x.MinNumberValue,
                 MaxNumberValue = x.MaxNumberValue
@@ -90,6 +91,7 @@ public class ClassParametersController : ControllerBase
                 ParameterGroupName = x.ParameterGroup != null ? x.ParameterGroup.Name : null,
                 SortOrder = x.SortOrder,
                 IsRequired = x.IsRequired,
+                IsConfiguration = x.IsConfiguration,
                 IsInherited = x.IsInherited,
                 MinNumberValue = x.MinNumberValue,
                 MaxNumberValue = x.MaxNumberValue
@@ -142,6 +144,7 @@ public class ClassParametersController : ControllerBase
             ParameterGroupId = dto.ParameterGroupId,
             SortOrder = dto.SortOrder,
             IsRequired = dto.IsRequired,
+            IsConfiguration = dto.IsConfiguration,
             IsInherited = false,
             MinNumberValue = dto.MinNumberValue,
             MaxNumberValue = dto.MaxNumberValue
@@ -190,6 +193,7 @@ public class ClassParametersController : ControllerBase
         classParameter.ParameterGroupId = dto.ParameterGroupId;
         classParameter.SortOrder = dto.SortOrder;
         classParameter.IsRequired = dto.IsRequired;
+        classParameter.IsConfiguration = dto.IsConfiguration;
         classParameter.MinNumberValue = dto.MinNumberValue;
         classParameter.MaxNumberValue = dto.MaxNumberValue;
 
@@ -320,6 +324,7 @@ public class ClassParametersController : ControllerBase
                 ParameterGroupName = x.ParameterGroup != null ? x.ParameterGroup.Name : null,
                 SortOrder = x.SortOrder,
                 IsRequired = x.IsRequired,
+                IsConfiguration = x.IsConfiguration,
                 IsInherited = x.IsInherited,
                 MinNumberValue = x.MinNumberValue,
                 MaxNumberValue = x.MaxNumberValue

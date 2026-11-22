@@ -26,6 +26,9 @@ public class ProductsController : ControllerBase
             .Select(x => new ProductDto
             {
                 Id = x.Id,
+                Kind = x.Kind,
+                BaseProductId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => (int?)v.BaseProductId).FirstOrDefault(),
+                ConfiguredRevisionId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefault(),
                 Name = x.Name,
                 ShortName = x.ShortName,
                 ClassNodeId = x.ClassNodeId,
@@ -47,6 +50,9 @@ public class ProductsController : ControllerBase
             .Select(x => new ProductDto
             {
                 Id = x.Id,
+                Kind = x.Kind,
+                BaseProductId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => (int?)v.BaseProductId).FirstOrDefault(),
+                ConfiguredRevisionId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefault(),
                 Name = x.Name,
                 ShortName = x.ShortName,
                 ClassNodeId = x.ClassNodeId,
@@ -79,6 +85,7 @@ public class ProductsController : ControllerBase
 
         var product = new Models.Product
         {
+            Kind = classNode.UsesConfigurator ? ProductKind.Configurable : ProductKind.Simple,
             Name = dto.Name,
             ShortName = dto.ShortName,
             ClassNodeId = dto.ClassNodeId,
@@ -94,6 +101,9 @@ public class ProductsController : ControllerBase
             .Select(x => new ProductDto
             {
                 Id = x.Id,
+                Kind = x.Kind,
+                BaseProductId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => (int?)v.BaseProductId).FirstOrDefault(),
+                ConfiguredRevisionId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefault(),
                 Name = x.Name,
                 ShortName = x.ShortName,
                 ClassNodeId = x.ClassNodeId,
@@ -152,6 +162,9 @@ public class ProductsController : ControllerBase
             .Select(x => new ProductDto
             {
                 Id = x.Id,
+                Kind = x.Kind,
+                BaseProductId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => (int?)v.BaseProductId).FirstOrDefault(),
+                ConfiguredRevisionId = _context.Set<ProductVariant>().Where(v => v.ProductId == x.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefault(),
                 Name = x.Name,
                 ShortName = x.ShortName,
                 ClassNodeId = x.ClassNodeId,

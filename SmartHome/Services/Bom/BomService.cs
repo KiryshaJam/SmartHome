@@ -12,7 +12,7 @@ using System.Data;
 
 namespace SmartHome.Services.Bom;
 
-public sealed class BomService(AppDbContext db)
+public sealed partial class BomService(AppDbContext db)
 {
     public async Task Lock() => await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(734021,1)");
     private async Task<T> Scalar<T>(string sql, params NpgsqlParameter[] parameters)
@@ -48,7 +48,7 @@ public sealed class BomService(AppDbContext db)
     public async Task<List<SpecParameter>> Parameters(int productId)
     {
         var product = await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == productId) ?? throw new ArgumentException("Изделие не найдено.");
-        var ps = await db.ClassParameters.AsNoTracking().Include(x => x.ParameterDefinition).ThenInclude(x => x.EnumClass).ThenInclude(x => x!.Values)
+        var ps = await db.ClassParameters.AsNoTracking().Include(x => x.ParameterDefinition).ThenInclude(x => x.MeasureUnit).Include(x => x.ParameterDefinition).ThenInclude(x => x.EnumClass).ThenInclude(x => x!.Values)
             .Where(x => x.ClassNodeId == product.ClassNodeId).OrderBy(x => x.SortOrder).ToListAsync();
         var vs = await db.ProductParameterValues.AsNoTracking().Where(x => x.ProductId == productId).ToListAsync();
         return ps.Select(p =>
@@ -65,7 +65,7 @@ public sealed class BomService(AppDbContext db)
             };
             return new SpecParameter($"p{d.Id}", d.Id, d.Name, (int)d.ValueType, p.IsRequired, p.MinNumberValue, p.MaxNumberValue,
                 d.EnumClass?.Values.Select(e => e.Id).ToArray() ?? [], val == null ? null : JsonSerializer.SerializeToElement(val, BomJson.Options))
-            { EnumLabels = d.EnumClass?.Values.ToDictionary(e => e.Id, e => e.DisplayName ?? e.StringValue ?? e.NumberValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? $"#{e.Id}") ?? [] };
+            { UnitName = d.MeasureUnit?.ShortName, EnumLabels = d.EnumClass?.Values.ToDictionary(e => e.Id, e => e.DisplayName ?? e.StringValue ?? e.NumberValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? $"#{e.Id}") ?? [] };
         }).ToList();
     }
     private async Task<int[]> Classes(int id)
@@ -81,6 +81,7 @@ public sealed class BomService(AppDbContext db)
         if (current?.Id != input.ExpectedRevisionId) throw new InvalidOperationException("Спецификация уже изменена. Обновите страницу.");
         if (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 512) throw new ArgumentException("Укажите причину изменения (до 512 символов).");
         var product = await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == productId) ?? throw new ArgumentException("Изделие не найдено.");
+        if (product.Kind == ProductKind.Variant) throw new ArgumentException("Спецификация исполнения зафиксирована; редактируйте базовое изделие и создайте другое исполнение.");
         var unit = await db.MeasureUnits.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.UnitId) ?? throw new ArgumentException("Выберите единицу количества изделия.");
         baseId ??= current?.BaseRevisionId;
         var basis = baseId == null ? null : await Effective(await Revision(baseId.Value));
@@ -276,12 +277,21 @@ public sealed class BomService(AppDbContext db)
     public async Task<VariantDto> CreateVariant(VariantWrite input)
     {
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 256) throw new ArgumentException("Укажите имя варианта до 256 символов.");
-        var tree = await Resolve(input.RevisionId, input.Values);
-        var id = await Scalar<int>("SELECT bom_create_variant(@revision,@name,@snapshot)",
-            new NpgsqlParameter("revision", input.RevisionId), new NpgsqlParameter("name", input.Name.Trim()),
-            new NpgsqlParameter("snapshot", NpgsqlDbType.Jsonb) { Value = BomJson.Encode(tree) });
-        return await Variant(id);
+        var revision = await Revision(input.RevisionId);
+        var product = await db.Products.AsNoTracking().SingleAsync(x => x.Id == revision.ProductId);
+        if (product.Kind == ProductKind.Simple)
+        {
+            if (input.Values.Count != 0) throw new ArgumentException("У обычного изделия нет пользовательской конфигурации.");
+            var tree = await Resolve(revision.Id, []);
+            var id = await Scalar<int>("SELECT bom_create_variant(@revision,@name,@snapshot)",
+                new NpgsqlParameter("revision", revision.Id), new NpgsqlParameter("name", input.Name.Trim()),
+                new NpgsqlParameter("snapshot", NpgsqlDbType.Jsonb) { Value = BomJson.Encode(tree) });
+            return await Variant(id);
+        }
+        var catalog = await CreateCatalogVariant(revision.ProductId, input.Values, input.Name, revision.Id);
+        return (await Variant(catalog.ConfiguredRevisionId!.Value)) with { CatalogProductId = catalog.ProductId };
     }
+
     public Task<object> Tree(int id, decimal quantity) => Query("find_bom", ("id", id, NpgsqlDbType.Integer), ("q", quantity, NpgsqlDbType.Numeric));
     public Task<object> Totals(int id, decimal quantity, int? classId) => Query("calc_bom", ("id", id, NpgsqlDbType.Integer), ("q", quantity, NpgsqlDbType.Numeric), ("c", classId, NpgsqlDbType.Integer));
     public Task<object> OrderTotals(int id, int? classId) => Query("calc_order_bom", ("id", id, NpgsqlDbType.Integer), ("c", classId, NpgsqlDbType.Integer));
@@ -299,7 +309,7 @@ public sealed class BomService(AppDbContext db)
         if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.ShortName) || input.Name.Length > 256 || input.ShortName.Length > 128) throw new ArgumentException("Укажите имя и обозначение модификации.");
         var r = await Revision(input.BaseRevisionId);
         var basis = await db.Products.AsNoTracking().SingleAsync(x => x.Id == r.ProductId);
-        var p = new Product { Name = input.Name.Trim(), ShortName = input.ShortName.Trim(), ClassNodeId = basis.ClassNodeId }; db.Add(p); await db.SaveChangesAsync();
+        var p = new Product { Name = input.Name.Trim(), ShortName = input.ShortName.Trim(), ClassNodeId = basis.ClassNodeId, Kind = basis.Kind }; db.Add(p); await db.SaveChangesAsync();
         var doc = await Effective(r);
         var created = await Save(p.Id, new SpecWrite { UnitId = r.UnitId, Reason = input.Reason, Rules = doc.Rules, Calculations = doc.Calculations }, r.Id);
         return new { productId = p.Id, revision = created };

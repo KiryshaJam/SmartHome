@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiPost, apiPut } from "./client";
 import type {
   RouteDocument,
   RouteSetting,
@@ -6,6 +6,7 @@ import type {
 } from "../types/routes";
 export const readRoute = (id: number) =>
   apiGet<RouteDocument>(`/api/routes/${id}`);
+export const deleteRoute = (id: number) => apiDelete(`/api/routes/${id}`);
 export const saveRoute = (document: RouteDocument) => {
   const { setting, steps, inputs } = document;
   const editable = (id: number) =>

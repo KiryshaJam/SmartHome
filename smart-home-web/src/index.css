@@ -103,6 +103,17 @@ a:hover {
   gap: 32px;
 }
 
+@media screen and (min-width: 801px) {
+  .app-sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+}
+
 .app-main {
   min-width: 0;
   background: var(--bg-page);
@@ -618,3 +629,22 @@ button:disabled,
 .app-nav button:focus-visible {
   outline-color: var(--cream);
 }
+
+#order-print { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body:has(#order-print) > :not(#order-print) { display: none !important; }
+  html:has(#order-print), body:has(#order-print) { min-height: 0 !important; height: auto !important; margin: 0; background: #fff; }
+  #order-print { display: block; position: static; width: 100%; color: #000; background: #fff; font: 11pt Arial, sans-serif; }
+  #order-print h1 { font-size: 17pt; }
+  #order-print table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  #order-print th, #order-print td { border: 1px solid #000; padding: 6px; color: #000; background: #fff; white-space: normal; }
+  #order-print tr { break-inside: avoid; }
+  #order-print thead { display: table-header-group; }
+}
+
+.order-line { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.order-line-note { grid-column: 1 / -1; margin: 0; }
+.order-line legend { padding: 0 .35rem; }
+.order-line button { justify-self: start; }
+@media (max-width: 600px) { .order-line { grid-template-columns: minmax(0, 1fr); } }

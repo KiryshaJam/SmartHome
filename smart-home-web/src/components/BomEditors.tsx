@@ -7,6 +7,7 @@ import { isoToDateTimeLocal, formatDateTimeLocal } from "../utils/datetime";
 const types: Record<number, string> = { 1: "Целое число", 2: "Число", 3: "Строка", 4: "Дата и время", 5: "Перечисление" };
 export function parameterValue(p: SpecParam, value: string | number | null | undefined) {
   if (value == null) return "не задано";
+  if ((p.type === 1 || p.type === 2) && p.unitName) return `${value} ${p.unitName}`;
   if (p.type === 5) return p.enumLabels?.[String(value)] ?? String(value);
   if (p.type === 4) return new Date(String(value)).toLocaleString("ru-RU");
   return p.type === 3 && /подключ/i.test(p.name) ? stringLabel(String(value)) : String(value);

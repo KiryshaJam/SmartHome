@@ -6,6 +6,9 @@ public class ProductDto
     public int? UnitId { get; set; }
 
     public int Id { get; set; }
+    public SmartHome.Models.ProductKind Kind { get; set; }
+    public int? BaseProductId { get; set; }
+    public int? ConfiguredRevisionId { get; set; }
 
     public string Name { get; set; } = null!;
     public string ShortName { get; set; } = null!;

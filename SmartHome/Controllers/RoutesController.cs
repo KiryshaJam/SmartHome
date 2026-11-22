@@ -22,7 +22,7 @@ public class RoutesController(AppDbContext db) : ControllerBase
     [HttpGet("lookups")]
     public async Task<IActionResult> Lookups() => Ok(new
     {
-        products = await db.Products.Include(x => x.ClassNode).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, unitId = x.ClassNode.MeasureUnitId }).ToListAsync(),
+        products = await db.Products.Where(x => x.Kind != SmartHome.Models.ProductKind.Variant).Include(x => x.ClassNode).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, unitId = x.ClassNode.MeasureUnitId }).ToListAsync(),
         units = await db.MeasureUnits.OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.ShortName }).ToListAsync(),
         operations = await db.ClassNodes.FromSqlRaw("SELECT * FROM class_node WHERE route_branch(\"Id\",'route_operations') AND \"IsTerminal\"").Select(x => new { x.Id, x.Name }).ToListAsync(),
         professions = await db.ClassNodes.FromSqlRaw("SELECT * FROM class_node WHERE route_branch(\"Id\",'route_professions') AND \"IsTerminal\"").Select(x => new { x.Id, x.Name }).ToListAsync(),
@@ -45,6 +45,8 @@ public class RoutesController(AppDbContext db) : ControllerBase
     [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id) => Ok(await service.Read(id));
     [HttpPost] public async Task<IActionResult> Create(RouteWrite input) => Ok(await service.Save(null, input));
     [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id, RouteWrite input) => Ok(await service.Save(id, input));
+    [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id) =>
+        await service.Delete(id) ? NoContent() : NotFound(new { message = "Маршрут не найден. Обновите список." });
     [HttpPost("{id:int}/apply")] public async Task<IActionResult> Apply(int id, ApplyRoute input) => Ok(await service.Apply(id, input));
     [HttpGet("{id:int}/calculate")] public async Task<IActionResult> Calculate(int id, [FromQuery] decimal quantity = 1, [FromQuery] int? operationId = null) => Ok(await service.Calculate(id, quantity, operationId));
 }

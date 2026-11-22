@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 material_class=node('-materials')
 metal=node('-metal',material_class,True)
 assemblies=node('-assemblies',None,True)
+request('PUT',f'/classnodes/{assemblies}/configuration',{'usesConfigurator':True})
 units=request('GET','/measure-units')
 unit=request('POST','/measure-units',dict(name=prefix+'piece',shortName=prefix+'pcs'))['id']
 metre=request('POST','/measure-units',dict(name=prefix+'metre',shortName=prefix+'m'))['id']
@@ -36,7 +37,7 @@ n=definition('-sensors',1)
 w=definition('-wireless',3)
 computed=definition('-computed',2)
 for d,kind in [(n,1),(w,3),(computed,2)]:
-    request('POST',f'/classnodes/{assemblies}/parameters',dict(parameterDefinitionId=d,sortOrder=d,isRequired=d!=computed,minNumberValue=1 if kind==1 else None,maxNumberValue=10 if kind==1 else None))
+    request('POST',f'/classnodes/{assemblies}/parameters',dict(parameterDefinitionId=d,sortOrder=d,isRequired=d!=computed,isConfiguration=d!=computed,minNumberValue=1 if kind==1 else None,maxNumberValue=10 if kind==1 else None))
 nk,wk,ck=f'p{n}',f'p{w}',f'p{computed}'
 child=product('-control')
 child_positions=[pos('cable',cable,formula=f'{nk} * 2',condition=f'{wk} == "wired"'),pos('radio',radio,condition=f'{wk} == "radio"'),pos('bolts',bolt,4,2),pos('board',board)]
@@ -109,7 +110,7 @@ with ThreadPoolExecutor(2) as pool:
     results=list(pool.map(lambda _:request('PUT',f'/bom/orders/{oid}',body,expected=(200,409)),range(2)))
 assert sum(result is not None and 'order' in result for result in results)==1
 saved=request('GET',f'/bom/orders/{oid}')
-assert saved['order']['updateToken']==current_order+1 and saved['lines']==duplicate_lines
+assert saved['order']['updateToken']==current_order+1 and [{k:l[k] for k in ('variantId','quantity')} for l in saved['lines']]==duplicate_lines
 assert request('GET',f'/bom/orders/{oid}/totals')==totals(v1['id'],3.75)
 # Static validation of runtime-edited expressions, unknowns, types and cycles.
 for expr in ['p999999 + 2',f'{wk} * 2','1 +','System.IO.File.Delete("x")',r'"\q"']:
@@ -155,7 +156,7 @@ dt1=definition('-config-from',4)
 dt2=definition('-config-to',4)
 textcalc=definition('-config-label',3)
 for d in [en,dt1,dt2,textcalc]:
-    request('POST',f'/classnodes/{assemblies}/parameters',dict(parameterDefinitionId=d,sortOrder=d,isRequired=False))
+    request('POST',f'/classnodes/{assemblies}/parameters',dict(parameterDefinitionId=d,sortOrder=d,isRequired=False,isConfiguration=d!=textcalc))
 save(child,changed,rules+[dict(expression=f'p{en} == 4 AND p{dt2} >= p{dt1}',message='Enum/date restriction')],{f'p{textcalc}':'"p999999"'})
 good={**values1,f'p{en}':4,f'p{dt1}':'2026-01-01T03:00:00+03:00',f'p{dt2}':'2026-01-02T00:00:00Z'}
 variant(child,good)

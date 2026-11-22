@@ -6,6 +6,7 @@ import {
   saveRoute,
   applyRoute,
   calculateRoute,
+  deleteRoute,
 } from "../api/routes";
 import type {
   Choice,
@@ -204,6 +205,21 @@ export function RoutesPage({
       setTemplate(null);
     });
   }
+  async function remove() {
+    if (!doc?.setting.id || busy) return;
+    const id = doc.setting.id;
+    const name = rows.find(x => x.id === id)?.name ?? doc.setting.name;
+    if (!confirm(`Удалить маршрут «${name}»? Это действие нельзя отменить.${dirty ? " Несохранённые изменения будут потеряны." : ""}`)) return;
+    await run(async () => {
+      await deleteRoute(id);
+      setDoc(null);
+      setDirty(false);
+      setResult(null);
+      setOperation(null);
+      setTemplate(null);
+      await load();
+    });
+  }
   const application = doc?.setting.kind === "application";
   const parameter = look?.parameters.find(x => x.id === doc?.setting.parameterId);
   const parameterUnit = look?.units.find(x => x.id === parameter?.unitId)?.shortName;
@@ -310,7 +326,6 @@ export function RoutesPage({
                 aria-label="Название маршрута"
                 className="input"
                 value={doc.setting.name}
-                disabled={application && !!doc.setting.id}
                 onChange={(e) => setting({ name: e.target.value })}
               />
             </label>
@@ -781,6 +796,7 @@ export function RoutesPage({
               </div>
             </>
           )}
+          <div className="route-actions">
           <button
             className="btn-primary"
             disabled={
@@ -793,6 +809,12 @@ export function RoutesPage({
             {busy ? "Сохранение…" : "Сохранить маршрут"}
           </button>
           {dirty && <span className="hint"> Есть несохранённые изменения</span>}
+          {!!doc.setting.id && (
+            <button className="btn-danger" disabled={busy} onClick={() => void remove()}>
+              Удалить маршрут
+            </button>
+          )}
+          </div>
           {!!doc.setting.id && (
             <section className="route-actions">
               <label>

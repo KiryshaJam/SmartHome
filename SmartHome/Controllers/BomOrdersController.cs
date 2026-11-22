@@ -39,6 +39,15 @@ public class BomOrdersController(AppDbContext db) : ControllerBase
     [HttpPut("orders/{id:int}")]
     public Task<IActionResult> UpdateOrder(int id, OrderWrite input) => Write(async () => await orders.Save(id, input));
 
+    [HttpPost("orders/{id:int}/calculate")]
+    public Task<IActionResult> Calculate(int id, OrderCommand input) => Write(async () => await orders.Calculate(id, input.ExpectedUpdateToken));
+
+    [HttpPost("orders/{id:int}/agree")]
+    public Task<IActionResult> Agree(int id, OrderCommand input) => Write(async () => await orders.SetStatus(id, input.ExpectedUpdateToken, true));
+
+    [HttpPost("orders/{id:int}/reopen")]
+    public Task<IActionResult> Reopen(int id, OrderCommand input) => Write(async () => await orders.SetStatus(id, input.ExpectedUpdateToken, false));
+
     [HttpGet("orders/{id:int}/totals")]
     public async Task<IActionResult> OrderTotals(int id, [FromQuery] int? classId = null) => Ok(await service.OrderTotals(id, classId));
 }

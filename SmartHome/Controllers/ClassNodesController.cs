@@ -30,6 +30,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -53,6 +54,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -85,6 +87,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -109,6 +112,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -134,6 +138,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -175,6 +180,7 @@ public class ClassNodesController : ControllerBase
             Name = dto.Name,
             ShortName = dto.ShortName,
             IsTerminal = dto.IsTerminal,
+            UsesConfigurator = dto.UsesConfigurator,
             SortOrder = dto.SortOrder,
             ParentId = dto.ParentId,
             MeasureUnitId = dto.MeasureUnitId
@@ -192,6 +198,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -399,6 +406,7 @@ public class ClassNodesController : ControllerBase
                 Name = x.Name,
                 ShortName = x.ShortName,
                 IsTerminal = x.IsTerminal,
+                UsesConfigurator = x.UsesConfigurator,
                 SortOrder = x.SortOrder,
                 ParentId = x.ParentId,
                 MeasureUnitId = x.MeasureUnitId,
@@ -410,6 +418,16 @@ public class ClassNodesController : ControllerBase
         return Ok(leaves);
     }
     
+    [HttpPut("{id:int}/configuration")]
+    public async Task<IActionResult> Configuration(int id, ConfigurationWrite input)
+    {
+        var node = await _context.ClassNodes.FindAsync(id);
+        if (node == null) return NotFound();
+        node.UsesConfigurator = input.UsesConfigurator;
+        await _context.SaveChangesAsync();
+        return Ok(new { node.Id, node.UsesConfigurator });
+    }
+
     private async Task<bool> WouldCreateCycle(int nodeId, int newParentId)
     {
         var currentParentId = newParentId;
@@ -431,3 +449,5 @@ public class ClassNodesController : ControllerBase
     }
 }
 
+
+public record ConfigurationWrite(bool UsesConfigurator);

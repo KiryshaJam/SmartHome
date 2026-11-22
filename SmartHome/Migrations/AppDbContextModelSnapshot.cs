@@ -30,13 +30,39 @@ namespace SmartHome.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AgreedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContactDetails")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ContactPerson")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Customer")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<int>("UpdateToken")
                         .IsConcurrencyToken()
@@ -61,15 +87,63 @@ namespace SmartHome.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
-                    b.Property<int>("ConfiguredRevisionId")
+                    b.Property<DateTime?>("CalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ConfiguredRevisionId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CostMethod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal?>("LaborCost")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("MaterialCost")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Minutes")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ProductShortName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("RouteSettingId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TotalCost")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal?>("UnitPrice")
                         .HasColumnType("numeric");
 
                     b.HasKey("OrderId", "SortOrder");
 
                     b.HasIndex("ConfiguredRevisionId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("RouteSettingId");
 
                     b.ToTable("bom_order_line", null, t =>
                         {
@@ -349,6 +423,9 @@ namespace SmartHome.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("UsesConfigurator")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MeasureUnitId");
@@ -370,7 +447,8 @@ namespace SmartHome.Migrations
                             IsTerminal = false,
                             Name = "Умный дом",
                             ShortName = "smart-home",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -379,7 +457,8 @@ namespace SmartHome.Migrations
                             Name = "Освещение",
                             ParentId = 1,
                             ShortName = "lighting",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -388,7 +467,8 @@ namespace SmartHome.Migrations
                             Name = "Климат-контроль",
                             ParentId = 1,
                             ShortName = "climate-control",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -397,7 +477,8 @@ namespace SmartHome.Migrations
                             Name = "Источники света",
                             ParentId = 2,
                             ShortName = "light-sources",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -406,7 +487,8 @@ namespace SmartHome.Migrations
                             Name = "Управление освещением",
                             ParentId = 2,
                             ShortName = "lighting-control",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -416,7 +498,8 @@ namespace SmartHome.Migrations
                             Name = "Датчики освещенности",
                             ParentId = 2,
                             ShortName = "light-sensors",
-                            SortOrder = 3
+                            SortOrder = 3,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -426,7 +509,8 @@ namespace SmartHome.Migrations
                             Name = "LED лампы",
                             ParentId = 4,
                             ShortName = "led-lamps",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -436,7 +520,8 @@ namespace SmartHome.Migrations
                             Name = "RGB лампы",
                             ParentId = 4,
                             ShortName = "rgb-lamps",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -446,7 +531,8 @@ namespace SmartHome.Migrations
                             Name = "Умные ленты",
                             ParentId = 4,
                             ShortName = "smart-strips",
-                            SortOrder = 3
+                            SortOrder = 3,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -456,7 +542,8 @@ namespace SmartHome.Migrations
                             Name = "Выключатели",
                             ParentId = 5,
                             ShortName = "switches",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -466,7 +553,8 @@ namespace SmartHome.Migrations
                             Name = "Панели управления",
                             ParentId = 5,
                             ShortName = "control-panels",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -475,7 +563,8 @@ namespace SmartHome.Migrations
                             Name = "Отопление",
                             ParentId = 3,
                             ShortName = "heating",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -484,7 +573,8 @@ namespace SmartHome.Migrations
                             Name = "Охлаждение",
                             ParentId = 3,
                             ShortName = "cooling",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -493,7 +583,8 @@ namespace SmartHome.Migrations
                             Name = "Вентиляция",
                             ParentId = 3,
                             ShortName = "ventilation",
-                            SortOrder = 3
+                            SortOrder = 3,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -502,7 +593,8 @@ namespace SmartHome.Migrations
                             Name = "Датчики климата",
                             ParentId = 3,
                             ShortName = "climate-sensors",
-                            SortOrder = 4
+                            SortOrder = 4,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -512,7 +604,8 @@ namespace SmartHome.Migrations
                             Name = "Термостаты",
                             ParentId = 12,
                             ShortName = "thermostats",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -522,7 +615,8 @@ namespace SmartHome.Migrations
                             Name = "Радиаторные клапаны",
                             ParentId = 12,
                             ShortName = "radiator-valves",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -532,7 +626,8 @@ namespace SmartHome.Migrations
                             Name = "Тёплый пол",
                             ParentId = 12,
                             ShortName = "floor-heating",
-                            SortOrder = 3
+                            SortOrder = 3,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -542,7 +637,8 @@ namespace SmartHome.Migrations
                             Name = "Кондиционеры",
                             ParentId = 13,
                             ShortName = "air-conditioners",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -552,7 +648,8 @@ namespace SmartHome.Migrations
                             Name = "Вентиляторы",
                             ParentId = 13,
                             ShortName = "fans",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -562,7 +659,8 @@ namespace SmartHome.Migrations
                             Name = "Рекуператоры",
                             ParentId = 14,
                             ShortName = "recuperators",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -572,7 +670,8 @@ namespace SmartHome.Migrations
                             Name = "Вытяжные системы",
                             ParentId = 14,
                             ShortName = "exhaust-systems",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -582,7 +681,8 @@ namespace SmartHome.Migrations
                             Name = "Датчики температуры",
                             ParentId = 15,
                             ShortName = "temperature-sensors",
-                            SortOrder = 1
+                            SortOrder = 1,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -592,7 +692,8 @@ namespace SmartHome.Migrations
                             Name = "Датчики влажности",
                             ParentId = 15,
                             ShortName = "humidity-sensors",
-                            SortOrder = 2
+                            SortOrder = 2,
+                            UsesConfigurator = false
                         },
                         new
                         {
@@ -602,7 +703,8 @@ namespace SmartHome.Migrations
                             Name = "CO2 датчики",
                             ParentId = 15,
                             ShortName = "co2-sensors",
-                            SortOrder = 3
+                            SortOrder = 3,
+                            UsesConfigurator = false
                         });
                 });
 
@@ -616,6 +718,9 @@ namespace SmartHome.Migrations
 
                     b.Property<int>("ClassNodeId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsConfiguration")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsInherited")
                         .HasColumnType("boolean");
@@ -656,6 +761,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 1,
                             ClassNodeId = 7,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 1,
@@ -666,6 +772,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 2,
                             ClassNodeId = 7,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 2,
@@ -676,6 +783,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 3,
                             ClassNodeId = 7,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             MaxNumberValue = 20m,
@@ -688,6 +796,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 4,
                             ClassNodeId = 8,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 2,
@@ -698,6 +807,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 5,
                             ClassNodeId = 8,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 4,
@@ -708,6 +818,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 6,
                             ClassNodeId = 10,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 1,
@@ -718,6 +829,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 7,
                             ClassNodeId = 10,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             MaxNumberValue = 6m,
@@ -730,6 +842,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 8,
                             ClassNodeId = 16,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 2,
@@ -740,6 +853,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 9,
                             ClassNodeId = 16,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             MaxNumberValue = 35m,
@@ -752,6 +866,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 10,
                             ClassNodeId = 23,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = true,
                             ParameterDefinitionId = 2,
@@ -762,6 +877,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 11,
                             ClassNodeId = 23,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = false,
                             ParameterDefinitionId = 8,
@@ -772,6 +888,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 12,
                             ClassNodeId = 23,
+                            IsConfiguration = false,
                             IsInherited = false,
                             IsRequired = false,
                             ParameterDefinitionId = 9,
@@ -1252,6 +1369,9 @@ namespace SmartHome.Migrations
                     b.Property<int>("ClassNodeId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1285,6 +1405,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 1,
                             ClassNodeId = 7,
+                            Kind = 0,
                             Name = "Xiaomi Smart LED Bulb",
                             ShortName = "xiaomi-led-bulb"
                         },
@@ -1292,6 +1413,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 2,
                             ClassNodeId = 8,
+                            Kind = 0,
                             Name = "Philips Hue White and Color",
                             ShortName = "philips-hue-color"
                         },
@@ -1299,6 +1421,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 3,
                             ClassNodeId = 10,
+                            Kind = 0,
                             Name = "Aqara Wall Switch H1",
                             ShortName = "aqara-switch-h1"
                         },
@@ -1306,6 +1429,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 4,
                             ClassNodeId = 16,
+                            Kind = 0,
                             Name = "Google Nest Thermostat",
                             ShortName = "nest-thermostat"
                         },
@@ -1313,6 +1437,7 @@ namespace SmartHome.Migrations
                         {
                             Id = 5,
                             ClassNodeId = 23,
+                            Kind = 0,
                             Name = "Xiaomi Temperature and Humidity Sensor",
                             ShortName = "xiaomi-temp-humidity"
                         });
@@ -1437,6 +1562,30 @@ namespace SmartHome.Migrations
                             ProductId = 5,
                             StringValue = "Датчик температуры и влажности для системы умного дома"
                         });
+                });
+
+            modelBuilder.Entity("SmartHome.Models.ProductVariant", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BaseProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ConfiguredRevisionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ProductId");
+
+                    b.HasIndex("BaseProductId");
+
+                    b.HasIndex("ConfiguredRevisionId")
+                        .IsUnique();
+
+                    b.ToTable("product_variant", (string)null);
                 });
 
             modelBuilder.Entity("SmartHome.Models.Routes.Department", b =>
@@ -1675,14 +1824,24 @@ namespace SmartHome.Migrations
                     b.HasOne("SmartHome.Models.Bom.BomRevision", null)
                         .WithMany()
                         .HasForeignKey("ConfiguredRevisionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SmartHome.Models.Bom.BomOrder", null)
                         .WithMany("Lines")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("SmartHome.Models.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartHome.Models.Routes.TechRouteSetting", null)
+                        .WithMany()
+                        .HasForeignKey("RouteSettingId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartHome.Models.Bom.BomParameter", b =>
@@ -1904,6 +2063,26 @@ namespace SmartHome.Migrations
                     b.Navigation("EnumValue");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("SmartHome.Models.ProductVariant", b =>
+                {
+                    b.HasOne("SmartHome.Models.Product", null)
+                        .WithMany()
+                        .HasForeignKey("BaseProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartHome.Models.Bom.BomRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ConfiguredRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartHome.Models.Product", null)
+                        .WithOne()
+                        .HasForeignKey("SmartHome.Models.ProductVariant", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartHome.Models.Routes.Department", b =>

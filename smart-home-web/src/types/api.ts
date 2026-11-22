@@ -10,6 +10,7 @@ export const ParameterValueTypes = {
 };
 
 export interface ClassNodeDto {
+  usesConfigurator: boolean;
   id: number;
   name: string;
   shortName: string;
@@ -32,6 +33,9 @@ export interface TreeNodeDto {
 }
 
 export interface ProductDto {
+  kind: number;
+  baseProductId: number | null;
+  configuredRevisionId: number | null;
   purchasePrice: number | null;
   unitId: number | null;
   id: number;
@@ -42,6 +46,7 @@ export interface ProductDto {
 }
 
 export interface ProductParameterValueDto {
+  isConfiguration: boolean;
   id: number;
   productId: number;
   productName: string;
@@ -74,6 +79,9 @@ export interface ProductParameterValueDto {
 }
 
 export interface ProductWithParametersDto {
+  kind: number;
+  baseProductId: number | null;
+  configuredRevisionId: number | null;
   purchasePrice: number | null;
   unitId: number | null;
   id: number;
@@ -85,6 +93,7 @@ export interface ProductWithParametersDto {
 }
 
 export interface ClassParameterDto {
+  isConfiguration: boolean;
   id: number;
   classNodeId: number;
   classNodeName: string;
@@ -182,6 +191,7 @@ export interface ParameterDefinitionDto {
 }
 
 export interface CreateClassNodeDto {
+  usesConfigurator?: boolean;
   name: string;
   shortName: string;
   isTerminal: boolean;
@@ -205,6 +215,7 @@ export interface CreateParameterDefinitionDto {
 }
 
 export interface CreateClassParameterDto {
+  isConfiguration?: boolean;
   parameterDefinitionId: number;
   parameterGroupId?: number | null;
   sortOrder: number;
