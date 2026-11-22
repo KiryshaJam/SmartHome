@@ -8,6 +8,14 @@ public partial class AppDbContext
 {
     private static void ConfigureBom(ModelBuilder m)
     {
+        m.Entity<ProductVariant>(e =>
+        {
+            e.ToTable("product_variant"); e.HasKey(x => x.ProductId);
+            e.HasOne<Product>().WithOne().HasForeignKey<ProductVariant>(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.BaseProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<BomRevision>().WithMany().HasForeignKey(x => x.ConfiguredRevisionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ConfiguredRevisionId).IsUnique();
+        });
         m.Entity<BomRevision>(e =>
         {
             e.ToTable("bom_revision", t => t.HasCheckConstraint("CK_bom_revision_kind", "(NOT \"IsConfigured\" AND \"SourceRevisionId\" IS NULL AND \"Name\" IS NULL) OR (\"IsConfigured\" AND \"SourceRevisionId\" IS NOT NULL AND \"PreviousId\" IS NULL AND \"BaseRevisionId\" IS NULL)"));
@@ -65,6 +73,8 @@ public partial class AppDbContext
         {
             e.ToTable("bom_order_line", t => t.HasCheckConstraint("CK_bom_order_line", "\"SortOrder\">=0 AND \"Quantity\">0 AND \"Quantity\"<=1000000000"));
             e.HasKey(x => new { x.OrderId, x.SortOrder });
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SmartHome.Models.Routes.TechRouteSetting>().WithMany().HasForeignKey(x => x.RouteSettingId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BomOrder>().WithMany(x => x.Lines).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<BomRevision>().WithMany().HasForeignKey(x => x.ConfiguredRevisionId).OnDelete(DeleteBehavior.Restrict);
         });

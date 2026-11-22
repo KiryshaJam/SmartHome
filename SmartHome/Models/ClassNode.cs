@@ -15,6 +15,8 @@ public class ClassNode
     [MaxLength(128)]
     public string ShortName { get; set; } = null!;
 
+    public bool UsesConfigurator { get; set; }
+
     public bool IsTerminal { get; set; }
 
     public int SortOrder { get; set; }

@@ -40,6 +40,9 @@ public class ProductSearchController : ControllerBase
             result.Add(new ProductWithParametersDto
             {
                 Id = product.Id,
+                Kind = product.Kind,
+                BaseProductId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => (int?)v.BaseProductId).FirstOrDefaultAsync(),
+                ConfiguredRevisionId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefaultAsync(),
                 Name = product.Name,
                 ShortName = product.ShortName,
                 ClassNodeId = product.ClassNodeId,
@@ -80,6 +83,9 @@ public class ProductSearchController : ControllerBase
             result.Add(new ProductWithParametersDto
             {
                 Id = product.Id,
+                Kind = product.Kind,
+                BaseProductId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => (int?)v.BaseProductId).FirstOrDefaultAsync(),
+                ConfiguredRevisionId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefaultAsync(),
                 Name = product.Name,
                 ShortName = product.ShortName,
                 ClassNodeId = product.ClassNodeId,
@@ -136,6 +142,9 @@ public class ProductSearchController : ControllerBase
             result.Add(new ProductWithParametersDto
             {
                 Id = product.Id,
+                Kind = product.Kind,
+                BaseProductId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => (int?)v.BaseProductId).FirstOrDefaultAsync(),
+                ConfiguredRevisionId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefaultAsync(),
                 Name = product.Name,
                 ShortName = product.ShortName,
                 ClassNodeId = product.ClassNodeId,
@@ -194,6 +203,9 @@ public class ProductSearchController : ControllerBase
             result.Add(new ProductWithParametersDto
             {
                 Id = product.Id,
+                Kind = product.Kind,
+                BaseProductId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => (int?)v.BaseProductId).FirstOrDefaultAsync(),
+                ConfiguredRevisionId = await _context.Set<ProductVariant>().Where(v => v.ProductId == product.Id).Select(v => v.ConfiguredRevisionId).FirstOrDefaultAsync(),
                 Name = product.Name,
                 ShortName = product.ShortName,
                 ClassNodeId = product.ClassNodeId,
@@ -299,6 +311,7 @@ public class ProductSearchController : ControllerBase
                 ParameterGroupName = x.ClassParameter.ParameterGroup != null ? x.ClassParameter.ParameterGroup.Name : null,
                 SortOrder = x.ClassParameter.SortOrder,
                 IsRequired = x.ClassParameter.IsRequired,
+                IsConfiguration = x.ClassParameter.IsConfiguration,
                 IsInherited = x.ClassParameter.IsInherited,
                 MinNumberValue = x.ClassParameter.MinNumberValue,
                 MaxNumberValue = x.ClassParameter.MaxNumberValue,

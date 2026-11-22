@@ -19,6 +19,8 @@ public class ClassParameter
 
     public int SortOrder { get; set; }
 
+    public bool IsConfiguration { get; set; }
+
     public bool IsRequired { get; set; }
 
     public bool IsInherited { get; set; }

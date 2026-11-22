@@ -1,3 +1,4 @@
+import { ProductConfiguration } from "../components/ProductConfiguration";
 import { ProductRoutePrice } from "../components/ProductRoutePrice";
 import { useConfirmLeave } from "../components/UnsavedChanges";
 import { BomPanel } from "../components/BomPanel";
@@ -20,7 +21,7 @@ import type {
 } from "../types/api";
 import { ParameterValueTypes } from "../types/api";
 
-function displayParamValue(p: ProductParameterValueDto): string {
+export function displayParamValue(p: ProductParameterValueDto): string {
   switch (p.valueType) {
     case ParameterValueTypes.Integer:
       return p.integerValue != null ? String(p.integerValue) : "—";
@@ -547,13 +548,15 @@ function ProductCardView({
           {product.classNodeName}
         </div>
       </div>
-      <ProductRoutePrice key={`${product.id}:${product.purchasePrice}`} product={product} onSaved={onSaved} onOpenRoute={onOpenRoute} />
-      <BomPanel key={product.id} productId={product.id} onCreated={onSaved} />
+      <p className="hint">Вид: {["Обычное изделие", "Типовое изделие с конфигуратором", "Конкретное исполнение"][product.kind ?? 0]}{product.baseProductId ? ` · Базовое изделие #${product.baseProductId} · Параметры зафиксированы` : ""}</p>
+      {product.kind !== 2 && <ProductRoutePrice key={`${product.id}:${product.purchasePrice}`} product={product} onSaved={onSaved} onOpenRoute={onOpenRoute} />}
+      {product.kind === 1 && <ProductConfiguration key={`config-${product.id}`} productId={product.id} onCreated={onSaved} />}
+      {product.kind !== 2 && <BomPanel key={product.id} productId={product.id} onCreated={onSaved} />}
       <details className="catalog-parameters">
         <summary>Параметры каталога и класс изделия</summary>
         <p className="hint">Для добавления параметра: подключите его к классу здесь, затем нажмите «Добавить новые параметры класса» в разделе спецификации «Параметры и правила».</p>
-        <ProductActions card={card} onSaved={onSaved} />
-      <AddParameterToClassSection product={product} card={card} onAdded={onSaved} />
+        {product.kind !== 2 && <ProductActions card={card} onSaved={onSaved} />}
+      {product.kind !== 2 && <AddParameterToClassSection product={product} card={card} onAdded={onSaved} />}
       {grouped.map(([groupName, params]) => (
         <div key={groupName}>
           <div className="group-title">{groupName}</div>
@@ -562,6 +565,7 @@ function ProductCardView({
               <ParameterRow
                 key={p.classParameterId}
                 param={p}
+                readOnly={product.kind === 2}
                 productId={card.id}
                 enumOptions={p.enumClassId ? enumCache[p.enumClassId] ?? [] : []}
                 onEnsureEnum={onEnsureEnum}
@@ -578,12 +582,14 @@ function ProductCardView({
 
 function ParameterRow({
   param,
+  readOnly = false,
   productId,
   enumOptions,
   onEnsureEnum,
   onSaved,
 }: {
   param: ProductParameterValueDto;
+  readOnly?: boolean;
   productId: number;
   enumOptions: EnumValueDto[];
   onEnsureEnum: (enumClassId: number) => void;
@@ -669,6 +675,7 @@ function ParameterRow({
             {param.measureUnitShortName ? ` · ${param.measureUnitShortName}` : ""}
             {param.isInherited && " · унаследован"}
             {param.isRequired && " · обязательный"}
+            {param.isConfiguration && " · параметр конфигурации"}
           </div>
         </div>
         {!edit && (
@@ -676,9 +683,9 @@ function ParameterRow({
             <div className="mono" style={{ fontSize: "0.95rem" }}>
               <IconValue name={param.enumIconValue} />{displayParamValue(param)}
             </div>
-            <button type="button" className="btn-ghost" style={{ marginTop: "0.35rem" }} onClick={() => setEdit(true)}>
+            {!readOnly && <button type="button" className="btn-ghost" style={{ marginTop: "0.35rem" }} onClick={() => setEdit(true)}>
               Изменить
-            </button>
+            </button>}
           </div>
         )}
       </div>

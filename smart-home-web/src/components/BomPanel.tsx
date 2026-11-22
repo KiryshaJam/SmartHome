@@ -16,6 +16,7 @@ export interface SpecParam {
   max: number | null;
   enumIds: number[];
   enumLabels?: Record<string, string>;
+  unitName?: string | null;
   default: string | number | null;
 }
 interface Position {
@@ -126,7 +127,7 @@ export function VariantFields({
         .filter((p) => !calculations[p.key])
         .map((p) => (
           <label key={p.key}>
-            {p.name} {p.required ? "*" : ""}
+            {p.name}{p.unitName ? `, ${p.unitName}` : ""} {p.required ? "*" : ""}
             {p.type === 5 ? (
               <select
                 className="input"
@@ -242,6 +243,7 @@ export function BomPanel({
     [editor, setEditor] = useState<Position | null>(null),
     [child, setChild] = useState<Spec | null>(null),
     [childVariants, setChildVariants] = useState<Variant[]>([]);
+  const [configParams, setConfigParams] = useState<SpecParam[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]),
     [values, setValues] = useState<Record<string, string | number>>({}),
     [variantName, setVariantName] = useState(""),
@@ -283,6 +285,7 @@ export function BomPanel({
     if (baseline === "" && !s.parameters.length) setTab("composition");
     setSpec(s);
     setProducts(p);
+    setConfigParams(p.find(p => p.id === productId)?.kind === 1 ? await apiGet<SpecParam[]>(`/api/bom/products/${productId}/configuration`) : []);
     setUnits(u);
     setClasses(c);
     setHistory(h);
@@ -932,7 +935,7 @@ export function BomPanel({
             />
           </label>
           <VariantFields
-            parameters={configuration!.parameters}
+            parameters={configParams}
             calculations={configuration!.effective?.calculations ?? {}}
             values={values}
             onChange={setValues}
@@ -949,7 +952,7 @@ export function BomPanel({
                   const v = await apiPost<ResolvedNode>("/api/bom/preview", {
                     revisionId: configuration!.revision!.id,
                     name: variantName || "Проверка",
-                    values: variantValues(configuration!.parameters, values),
+                    values: variantValues(configParams, values),
                   });
                   await describeConfiguration(v);
                   if (generation !== previewGeneration.current) return;
@@ -972,7 +975,7 @@ export function BomPanel({
                   const v = await apiPost<Variant>("/api/bom/variants", {
                     revisionId: configuration!.revision!.id,
                     name: variantName.trim() || (`${name(productId)} — ` + configuration!.parameters.filter(p => !configuration!.effective?.calculations[p.key]).map(p => `${p.name}: ${parameterValue(p, values[p.key] ?? p.default)}`).join(", ")).slice(0, 256),
-                    values: variantValues(configuration!.parameters, values),
+                    values: variantValues(configParams, values),
                   });
                   setVariants(await apiGet<Variant[]>(`/api/bom/variants?productId=${productId}`));
                   setVariantId(v.id);
