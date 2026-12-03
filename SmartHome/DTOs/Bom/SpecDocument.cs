@@ -6,6 +6,7 @@ public class SpecDocument
 {
     public List<SpecPosition> Positions { get; set; } = [];
     public List<SpecParameter> Parameters { get; set; } = [];
+    public List<ConfigurationRejection> ConfigurationRejections { get; set; } = [];
     public List<SpecRule> Rules { get; set; } = [];
     public Dictionary<string, string> Calculations { get; set; } = [];
     public string ProductName { get; set; } = "";

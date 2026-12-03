@@ -1,3 +1,4 @@
+import { ConfigurationGroupEditor, type ConfigurationGroups } from "./BomConfigurationGroups";
 import { ExpressionField, StringParameterInput } from "./FriendlyExpression";
 import { describeExpression, defaultCondition, writeExpression, expressionReferences, humanizeBomError } from "../utils/bomExpressions";
 import { CompatibilityBuilder, ConfigurationResult, SpecParameters, parameterValue, type ResolvedNode } from "./BomEditors";
@@ -28,6 +29,7 @@ interface Position {
   unitId: number;
   sortOrder: number;
   condition: string | null;
+  configurationGroups?: ConfigurationGroups | null;
   formula: string | null;
   childVariantId: number | null;
   bindings: Record<string, string>;
@@ -38,7 +40,12 @@ interface Rule {
   expression: string;
   message: string;
 }
+interface ConfigurationRejection {
+  message: string;
+  groups: ConfigurationGroups;
+}
 interface Doc {
+  configurationRejections?: ConfigurationRejection[];
   positions: Position[];
   parameters: SpecParam[];
   rules: Rule[];
@@ -224,7 +231,8 @@ export function BomPanel({
   const [baseline, setBaseline] = useState("");
   const [prepareAsMaterial, setPrepareAsMaterial] = useState(false);
   const [newComponentUnitId, setNewComponentUnitId] = useState(0);
-  const [previewNode, setPreviewNode] = useState<ResolvedNode | null>(null);
+  const [previewResult, setPreviewResult] = useState<{ tree: ResolvedNode; totals: Total[] } | null>(null);
+  const [configurationRejections, setConfigurationRejections] = useState<ConfigurationRejection[]>([]);
   const [savedNode, setSavedNode] = useState<ResolvedNode | null>(null);
   const [spec, setSpec] = useState<Spec | null>(null),
     [products, setProducts] = useState<ProductDto[]>([]),
@@ -299,12 +307,13 @@ export function BomPanel({
     const d = s.revision ? (JSON.parse(s.revision.document) as Doc) : null;
     setPositions(d?.positions ?? []);
     setRules(d?.rules ?? []);
+    setConfigurationRejections(d?.configurationRejections ?? []);
     setCalculations(d?.calculations ?? {});
     const product = p.find(p => p.id === productId);
     const classUnit = c.find(c => c.id === product?.classNodeId)?.measureUnitId;
     const unit = s.revision?.unitId ?? classUnit ?? u.find(u => u.shortName === "шт.")?.id ?? u[0]?.id ?? 0;
     setUnitId(unit);
-    setBaseline(JSON.stringify([d?.positions ?? [], d?.rules ?? [], d?.calculations ?? {}, s.parameters, unit]));
+    setBaseline(JSON.stringify([d?.positions ?? [], d?.rules ?? [], d?.configurationRejections ?? [], d?.calculations ?? {}, s.parameters, unit]));
   }
   async function importCatalogParameters() {
     const card = await apiGet<ProductWithParametersDto>(`/api/products/${productId}/parameters/card`);
@@ -378,7 +387,7 @@ export function BomPanel({
   function remove(p: Position) {
     setPositions(positions.filter((x) => x.id !== p.id));
   }
-  const dirty = baseline !== "" && (baseline !== JSON.stringify([positions, rules, calculations, parameters, unitId]) || !!reason.trim());
+  const dirty = baseline !== "" && (baseline !== JSON.stringify([positions, rules, configurationRejections, calculations, parameters, unitId]) || !!reason.trim());
   useUnsavedChanges(dirty || !!editor);
   const effective = (spec?.baseEffective?.positions ?? [])
     .filter((p) => !positions.some((x) => x.id === p.id))
@@ -390,7 +399,7 @@ export function BomPanel({
   useEffect(() => {
     previewGeneration.current += 1;
     setPreview("");
-    setPreviewNode(null);
+    setPreviewResult(null);
     return () => {
       previewGeneration.current += 1;
     };
@@ -400,7 +409,13 @@ export function BomPanel({
     ...rules.map(r => r.expression), ...Object.values(calculations),
     ...effective.flatMap(p => [p.condition ?? "", p.formula ?? "", ...Object.values(p.bindings)]),
   ].map(expressionReferences);
-  const canRemoveParameter = (p: SpecParam) => !calculations[p.key] && usedParameterKeys.every(keys => keys !== null && !keys.has(p.key));
+  const structuredPredicates = [
+    ...effective.flatMap(position => position.configurationGroups ?? []),
+    ...configurationRejections.flatMap(rejection => rejection.groups),
+  ].flat();
+  const canRemoveParameter = (p: SpecParam) => !calculations[p.key]
+    && !structuredPredicates.some(predicate => predicate.definitionId === p.definitionId)
+    && usedParameterKeys.every(keys => keys !== null && !keys.has(p.key));
   const shown = historical?.effective?.positions ?? effective;
   const configuration = historical ?? spec;
   const name = (id: number) => products.find(p => p.id === id)?.name ?? "Компонент из прежней версии";
@@ -486,7 +501,14 @@ export function BomPanel({
                   <div className="hint">{p.forQuantity === 1 ? "на одно готовое изделие" : `на ${p.forQuantity} ед. готового изделия`}</div>
                 </td>
                 <td>
-                  {describeExpression(p.condition ?? "", expressionContext, "Включать всегда")}
+                  {p.configurationGroups
+                    ? p.configurationGroups.map((group, i) => (
+                      <div key={i}>{i > 0 && "или "}{group.map(predicate => {
+                        const param = expressionContext.parameters.find(x => x.definitionId === predicate.definitionId);
+                        return `${param?.name ?? `p${predicate.definitionId}`} ${predicate.operator} ${param ? parameterValue(param, predicate.value) : String(predicate.value)}`;
+                      }).join(" и ")}</div>
+                    ))
+                    : describeExpression(p.condition ?? "", expressionContext, "Включать всегда")}
 
                 </td>
                 <td>
@@ -640,8 +662,24 @@ export function BomPanel({
 
           </div>
           <p className="hint">Единица расхода: {units.find(u => u.id === (child?.revision?.unitId ?? (prepareAsMaterial ? (newComponentUnitId || units.find(u => u.shortName === "шт.")?.id) : undefined)))?.name ?? "будет определена после выбора компонента"}. Количество указано на одно готовое изделие; норму на партию можно задать в дополнительных настройках.</p>
-          <ExpressionField label="Условие включения" value={editor.condition ?? ""} parameters={parameters}
-            onChange={v => setEditor({ ...editor, condition: v || null })} />
+          <label>
+            Условие включения
+            <select className="input" value={editor.configurationGroups ? "groups" : editor.condition ? "legacy" : "always"}
+              onChange={event => setEditor({
+                ...editor, condition: null,
+                configurationGroups: event.target.value === "groups" ? [[{
+                  definitionId: parameters[0]?.definitionId ?? 0, operator: "=", value: null,
+                }]] : null,
+              })}>
+              <option value="always">Включать всегда</option>
+              <option value="groups" disabled={!parameters.length}>Включать по группам условий</option>
+              {editor.condition && <option value="legacy">Условие прежней версии</option>}
+            </select>
+          </label>
+          {editor.condition && <ExpressionField label="Условие в прежнем формате" value={editor.condition} parameters={parameters}
+            onChange={v => setEditor({ ...editor, condition: v || null })} />}
+          {editor.configurationGroups && <ConfigurationGroupEditor groups={editor.configurationGroups} parameters={parameters}
+            onChange={configurationGroups => setEditor({ ...editor, configurationGroups })} />}
           <ExpressionField kind="formula" emptyLabel="Постоянный расход из поля выше" label="Формула расхода" value={editor.formula ?? ""} parameters={parameters}
             onChange={v => setEditor({ ...editor, formula: v || null })} />
           <p className="hint">Выберите, когда нужен компонент и как считать его расход. Например: «Число датчиков умножить на 2». Названия и значения выбираются из списков.</p>
@@ -805,6 +843,28 @@ export function BomPanel({
           </button>
           <p className="hint">Для сложных случаев можно объединять условия словами «все» / «хотя бы одно» и запрещать выбранное сочетание.</p>
           </details>
+          <details><summary>Запрещённые сочетания параметров ({configurationRejections.length})</summary>
+          {configurationRejections.map((rejection, index) => (
+            <fieldset className="card-nested bom-form" key={index}>
+              <legend>Запрет {index + 1}</legend>
+              <label>Причина отказа
+                <input className="input" maxLength={512} value={rejection.message}
+                  onChange={event => setConfigurationRejections(configurationRejections.map((r, i) =>
+                    i === index ? { ...r, message: event.target.value } : r))} />
+              </label>
+              <ConfigurationGroupEditor groups={rejection.groups} parameters={parameters}
+                onChange={groups => setConfigurationRejections(configurationRejections.map((r, i) => i === index ? { ...r, groups } : r))} />
+              <button className="btn-ghost" onClick={() => setConfigurationRejections(configurationRejections.filter((_, i) => i !== index))}>
+                Удалить запрет
+              </button>
+            </fieldset>
+          ))}
+          <button className="btn-secondary" disabled={!parameters.length}
+            onClick={() => setConfigurationRejections([...configurationRejections, {
+              message: "Выбранное сочетание параметров недопустимо.",
+              groups: [[{ definitionId: parameters[0].definitionId, operator: "=", value: null }]],
+            }])}>Добавить запрет</button>
+          </details>
           <details><summary>Вычисляемые параметры ({Object.keys(calculations).length})</summary>
           <p className="hint">Здесь можно получать значение автоматически, например длину линии по числу датчиков.</p>
           {parameters.map(p => <ExpressionField kind="formula" resultParameter={p} key={p.key} label={`Как получить «${p.name}»`} value={calculations[p.key] ?? ""} parameters={parameters}
@@ -836,6 +896,7 @@ export function BomPanel({
               positions,
               parameters,
               rules,
+              configurationRejections,
               calculations,
               reason: reason.trim() || (tab === "rules" ? "Изменены параметры изделия" : "Изменён состав изделия"),
             });
@@ -948,17 +1009,17 @@ export function BomPanel({
                 void run(async () => {
                   const generation = ++previewGeneration.current;
                   setPreview("");
-                  setPreviewNode(null);
-                  const v = await apiPost<ResolvedNode>("/api/bom/preview", {
+                  setPreviewResult(null);
+                  const v = await apiPost<{ tree: ResolvedNode; totals: Total[] }>("/api/bom/preview?includeTotals=true", {
                     revisionId: configuration!.revision!.id,
                     name: variantName || "Проверка",
                     values: variantValues(configParams, values),
                   });
-                  await describeConfiguration(v);
+                  await describeConfiguration(v.tree);
                   if (generation !== previewGeneration.current) return;
-                  setPreviewNode(v);
+                  setPreviewResult(v);
                   setPreview(
-                    `Конфигурация допустима. ${v.name}: ${v.children.length} позиций верхнего уровня.`,
+                    `Конфигурация допустима. ${v.tree.name}: ${v.tree.children.length} позиций верхнего уровня.`,
                   );
                 })
               }
@@ -972,6 +1033,7 @@ export function BomPanel({
                 void run(async () => {
                   const generation = ++previewGeneration.current;
                   setPreview("");
+                  setPreviewResult(null);
                   const v = await apiPost<Variant>("/api/bom/variants", {
                     revisionId: configuration!.revision!.id,
                     name: variantName.trim() || (`${name(productId)} — ` + configuration!.parameters.filter(p => !configuration!.effective?.calculations[p.key]).map(p => `${p.name}: ${parameterValue(p, values[p.key] ?? p.default)}`).join(", ")).slice(0, 256),
@@ -988,7 +1050,11 @@ export function BomPanel({
             </button>
           </div>
           {preview && <p className="success-banner" role="status">{preview}</p>}
-          {previewNode && <ConfigurationResult node={previewNode} />}
+          {previewResult && <>
+            <ConfigurationResult node={previewResult.tree} />
+            <h4>Сводные нормы на одно изделие</h4>
+            <TotalsTable rows={previewResult.totals} />
+          </>}
           <details><summary>Ранее сохранённые исполнения и общий расход материалов</summary>
           <p className="hint">Выберите исполнение, укажите нужное количество изделий и рассчитайте материалы.</p>
           <label>

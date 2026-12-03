@@ -10,6 +10,7 @@ public class SpecWrite
     // Only differences for modifications. An excluded position retains its stable Id.
     public List<SpecParameter>? Parameters { get; set; }
     public List<SpecPosition> Positions { get; set; } = [];
+    public List<ConfigurationRejection> ConfigurationRejections { get; set; } = [];
     public List<SpecRule> Rules { get; set; } = [];
     public Dictionary<string, string> Calculations { get; set; } = [];
 }
