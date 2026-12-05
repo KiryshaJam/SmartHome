@@ -1,5 +1,5 @@
 import { RouteResources } from "../components/RouteResources";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { apiGet } from "../api/client";
 import {
   readRoute,
@@ -91,6 +91,15 @@ export function RoutesPage({
     [operation, setOperation] = useState<number | null>(null),
     [result, setResult] = useState<RouteCalculation | null>(null);
   const confirmLeave = useConfirmLeave();
+  const editorRef = useRef<HTMLElement>(null);
+  const editorTitleRef = useRef<HTMLHeadingElement>(null);
+  const revealEditor = useRef(false);
+  useEffect(() => {
+    if (!revealEditor.current || busy || !doc || !look) return;
+    revealEditor.current = false;
+    editorRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    editorTitleRef.current?.focus({ preventScroll: true });
+  }, [doc, look, busy]);
   useUnsavedChanges(dirty);
   const load = async () => {
     const [r, l] = await Promise.all([
@@ -101,7 +110,9 @@ export function RoutesPage({
     setLook(l);
     return r;
   };
+  const retryAction = useRef<(() => Promise<void>) | null>(null);
   async function run(action: () => Promise<void>) {
+    retryAction.current = action;
     setBusy(true);
     setErr("");
     try {
@@ -120,6 +131,7 @@ export function RoutesPage({
     void run(async () => {
       const r = await load();
       if (initialProductId) {
+        revealEditor.current = true;
         const found = r.filter(
           (x) => x.productId === initialProductId && x.kind !== "template",
         );
@@ -198,7 +210,9 @@ export function RoutesPage({
   async function open(id: number) {
     if (!confirmLeave()) return;
     await run(async () => {
-      setDoc(await readRoute(id));
+      const selected = await readRoute(id);
+      revealEditor.current = true;
+      setDoc(selected);
       setDirty(false);
       setResult(null);
       setOperation(null);
@@ -241,6 +255,7 @@ export function RoutesPage({
           disabled={busy || !look}
           onClick={() => {
             if (confirmLeave()) {
+              revealEditor.current = true;
               setDoc(empty(initialProductId ?? 0));
               setDirty(false);
               setResult(null);
@@ -263,6 +278,7 @@ export function RoutesPage({
       {err && (
         <div className="error-banner" role="alert">
           {err}
+          <button type="button" disabled={busy} onClick={() => void run(retryAction.current ?? (async () => { await load(); }))}>Повторить запрос</button>
         </div>
       )}
       {look && (
@@ -317,12 +333,12 @@ export function RoutesPage({
         )}
       </section>
       {doc && look && (
-        <section className="card">
-          <h2>{doc.setting.id ? "Редактор маршрута" : "Новый маршрут"}</h2>
+        <section ref={editorRef} className="card route-editor">
+          <h2 ref={editorTitleRef} tabIndex={-1}>{doc.setting.id ? "Редактор маршрута" : "Новый маршрут"}</h2>
           <div className="route-grid">
             <label>
               Название маршрута
-              <input
+              <input autoComplete="off"
                 aria-label="Название маршрута"
                 className="input"
                 value={doc.setting.name}
@@ -397,7 +413,7 @@ export function RoutesPage({
             {doc.setting.parameterId && (
               <label>
                 {parameterLabel}
-                <input
+                <input autoComplete="off"
                   className="input"
                   type="number"
                   min="0.000001"
@@ -455,7 +471,7 @@ export function RoutesPage({
                     <div className="route-grid">
                       <label>
                         Номер операции
-                        <input
+                        <input autoComplete="off"
                           aria-label="Номер операции"
                           className="input"
                           type="number"
@@ -468,7 +484,7 @@ export function RoutesPage({
                       </label>
                       <label>
                         Действие и результат
-                        <input
+                        <input autoComplete="off"
                           aria-label="Действие и результат"
                           className="input"
                           value={s.resultName}
@@ -521,7 +537,7 @@ export function RoutesPage({
                       />
                       <label>
                         Инструмент и оснастка
-                        <input
+                        <input autoComplete="off"
                           aria-label="Инструмент и оснастка"
                           className="input"
                           value={s.tooling}
@@ -541,7 +557,7 @@ export function RoutesPage({
                               "Ставка, ₽/ч",
                             ][i]
                           }
-                          <input
+                          <input autoComplete="off"
                             aria-label={
                               [
                                 "Подготовка партии, мин",
@@ -598,7 +614,7 @@ export function RoutesPage({
                           />
                           <label>
                             Количество ресурса
-                            <input
+                            <input autoComplete="off"
                               aria-label="Количество ресурса"
                               className="input"
                               type="number"
@@ -619,7 +635,7 @@ export function RoutesPage({
                           </label>
                           <label>
                             Базовый выпуск
-                            <input
+                            <input autoComplete="off"
                               aria-label="Базовый выпуск"
                               aria-describedby={index === doc.inputs.findIndex(x => x.stepId === s.id) ? `route-base-${s.id}` : undefined}
                               className="input"
@@ -666,14 +682,13 @@ export function RoutesPage({
                           />
                           <button
                             className="btn-ghost"
-                            onClick={() =>
+                            onClick={() => {
+                              if (!window.confirm(`Убрать вход ${index + 1} из операции маршрута?\nИзменение вступит в силу после сохранения маршрута.`)) return;
                               change({
                                 ...doc,
-                                inputs: doc.inputs.filter(
-                                  (_, i) => i !== index,
-                                ),
-                              })
-                            }
+                                inputs: doc.inputs.filter((_, i) => i !== index),
+                              });
+                            }}
                           >
                             Убрать вход
                           </button>
@@ -759,6 +774,7 @@ export function RoutesPage({
                             );
                             return;
                           }
+                          if (!window.confirm(`Убрать операцию ${s.number} «${s.resultName || "Новая операция"}» вместе с её входами?\nИзменение вступит в силу после сохранения маршрута.`)) return;
                           change({
                             ...doc,
                             steps: doc.steps.filter((x) => x.id !== s.id),
@@ -819,7 +835,7 @@ export function RoutesPage({
             <section className="route-actions">
               <label>
                 Размер партии
-                <input
+                <input autoComplete="off"
                   aria-label="Размер партии"
                   className="input"
                   type="number"
@@ -831,6 +847,7 @@ export function RoutesPage({
                     setResult(null);
                   }}
                 />
+                {(!Number.isFinite(quantity) || quantity <= 0) && <span className="field-error" role="alert">Размер партии должен быть больше нуля.</span>}
               </label>
               <Select
                 label="Входы операции"

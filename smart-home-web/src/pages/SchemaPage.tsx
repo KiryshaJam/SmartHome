@@ -1,3 +1,4 @@
+import { ValidatedForm } from "../components/ValidatedForm";
 import { EnumValuesManager } from "../components/EnumValuesManager";
 import { ClassParameterEditor } from "../components/ClassParameterEditor";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -283,7 +284,7 @@ export function SchemaPage() {
           Группы (как «Подключение»), глобальные свойства вроде «Дальность действия», единицы измерения и привязка свойств к классу изделия.
         </p>
       </header>
-      {err && <div className="error-banner">{err}</div>}
+      {err && <div className="error-banner" role="alert">{err} <button type="button" disabled={busy} onClick={() => void run(refreshAll)}>Повторить загрузку</button></div>}
       {selectedEnum != null && enumClasses?.find(e => e.id === selectedEnum) && <EnumValuesManager key={selectedEnum} enumClass={enumClasses.find(e => e.id === selectedEnum)!} />}
 
       <div className="card">
@@ -309,24 +310,24 @@ export function SchemaPage() {
             </tbody>
           </table>
         </div>
-        <form
+        <ValidatedForm
           style={{ display: "grid", gap: "0.5rem", maxWidth: "420px" }}
           onSubmit={(e) => void submitMeasure(e)}
         >
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
             <div>
-              <label>Название</label>
-              <input className="input" required value={muName} onChange={(e) => setMuName(e.target.value)} />
+              <label htmlFor="schema-field-1">Название</label>
+              <input autoComplete="off" id="schema-field-1" className="input" required value={muName} onChange={(e) => setMuName(e.target.value)} />
             </div>
             <div>
-              <label>Кратко</label>
-              <input className="input" required value={muShort} onChange={(e) => setMuShort(e.target.value)} />
+              <label htmlFor="schema-field-2">Кратко</label>
+              <input autoComplete="off" id="schema-field-2" className="input" required value={muShort} onChange={(e) => setMuShort(e.target.value)} />
             </div>
           </div>
           <button type="submit" className="btn-ghost" disabled={busy}>
             Добавить единицу измерения
           </button>
-        </form>
+        </ValidatedForm>
       </div>
 
       <div className="card">
@@ -354,20 +355,20 @@ export function SchemaPage() {
             </tbody>
           </table>
         </div>
-        <form style={{ display: "grid", gap: "0.5rem", maxWidth: "480px" }} onSubmit={(e) => void submitGroup(e)}>
+        <ValidatedForm style={{ display: "grid", gap: "0.5rem", maxWidth: "480px" }} onSubmit={(e) => void submitGroup(e)}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
             <div>
-              <label>Название группы</label>
-              <input className="input" required value={gName} onChange={(e) => setGName(e.target.value)} />
+              <label htmlFor="schema-field-3">Название группы</label>
+              <input autoComplete="off" id="schema-field-3" className="input" required value={gName} onChange={(e) => setGName(e.target.value)} />
             </div>
             <div>
-              <label>Краткое имя (лат.)</label>
-              <input className="input" required value={gShort} onChange={(e) => setGShort(e.target.value)} />
+              <label htmlFor="schema-field-4">Краткое имя (лат.)</label>
+              <input autoComplete="off" id="schema-field-4" className="input" required value={gShort} onChange={(e) => setGShort(e.target.value)} />
             </div>
           </div>
           <div style={{ maxWidth: "120px" }}>
-            <label>Порядок сортировки</label>
-            <input
+            <label htmlFor="schema-field-5">Порядок сортировки</label>
+            <input autoComplete="off" id="schema-field-5"
               className="input mono"
               type="number"
               value={gSort}
@@ -377,7 +378,7 @@ export function SchemaPage() {
           <button type="submit" className="btn-primary" disabled={busy}>
             Создать группу
           </button>
-        </form>
+        </ValidatedForm>
       </div>
 
       <div className="card">
@@ -403,20 +404,20 @@ export function SchemaPage() {
             </tbody>
           </table>
         </div>
-        <form style={{ display: "grid", gap: "0.5rem", maxWidth: "520px" }} onSubmit={(e) => void submitEnumClass(e)}>
+        <ValidatedForm style={{ display: "grid", gap: "0.5rem", maxWidth: "520px" }} onSubmit={(e) => void submitEnumClass(e)}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
             <div>
-              <label>Название</label>
-              <input className="input" required value={ecName} onChange={(e) => setEcName(e.target.value)} />
+              <label htmlFor="schema-field-6">Название</label>
+              <input autoComplete="off" id="schema-field-6" className="input" required value={ecName} onChange={(e) => setEcName(e.target.value)} />
             </div>
             <div>
-              <label>Краткое имя</label>
-              <input className="input" required value={ecShort} onChange={(e) => setEcShort(e.target.value)} />
+              <label htmlFor="schema-field-7">Краткое имя</label>
+              <input autoComplete="off" id="schema-field-7" className="input" required value={ecShort} onChange={(e) => setEcShort(e.target.value)} />
             </div>
           </div>
           <div>
-            <label>Тип значений в списке</label>
-            <select className="input" value={ecVt} onChange={(e) => setEcVt(Number(e.target.value) as 1 | 2 | 3)}>
+            <label htmlFor="schema-field-8">Тип значений в списке</label>
+            <select id="schema-field-8" className="input" value={ecVt} onChange={(e) => setEcVt(Number(e.target.value) as 1 | 2 | 3)}>
               {enumClassValueLabels.map((o) => (
                 <option key={o.v} value={o.v}>
                   {o.label}
@@ -426,8 +427,8 @@ export function SchemaPage() {
           </div>
           {ecVt === 2 && (
             <div>
-              <label>Единица измерения (обязательно для числового списка)</label>
-              <select
+              <label htmlFor="schema-field-9">Единица измерения (обязательно для числового списка)</label>
+              <select id="schema-field-9" required
                 className="input"
                 value={ecMu === "" ? "" : String(ecMu)}
                 onChange={(e) => setEcMu(e.target.value ? Number.parseInt(e.target.value, 10) : "")}
@@ -442,8 +443,8 @@ export function SchemaPage() {
             </div>
           )}
           <div style={{ maxWidth: "140px" }}>
-            <label>Порядок</label>
-            <input
+            <label htmlFor="schema-field-10">Порядок</label>
+            <input autoComplete="off" id="schema-field-10"
               className="input mono"
               type="number"
               value={ecSort}
@@ -453,7 +454,7 @@ export function SchemaPage() {
           <button type="submit" className="btn-ghost" disabled={busy}>
             Создать перечисление
           </button>
-        </form>
+        </ValidatedForm>
       </div>
 
       <div className="card">
@@ -489,20 +490,20 @@ export function SchemaPage() {
           </table>
         </div>
 
-        <form style={{ display: "grid", gap: "0.65rem", maxWidth: "520px" }} onSubmit={(e) => void submitDefinition(e)}>
+        <ValidatedForm style={{ display: "grid", gap: "0.65rem", maxWidth: "520px" }} onSubmit={(e) => void submitDefinition(e)}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
             <div>
-              <label>Название свойства</label>
-              <input className="input" required value={pdName} onChange={(e) => setPdName(e.target.value)} />
+              <label htmlFor="schema-field-11">Название свойства</label>
+              <input autoComplete="off" id="schema-field-11" className="input" required value={pdName} onChange={(e) => setPdName(e.target.value)} />
             </div>
             <div>
-              <label>Краткое имя</label>
-              <input className="input" required value={pdShort} onChange={(e) => setPdShort(e.target.value)} />
+              <label htmlFor="schema-field-12">Краткое имя</label>
+              <input autoComplete="off" id="schema-field-12" className="input" required value={pdShort} onChange={(e) => setPdShort(e.target.value)} />
             </div>
           </div>
           <div>
-            <label>Тип значения</label>
-            <select className="input" value={pdVt} onChange={(e) => setPdVt(Number(e.target.value))}>
+            <label htmlFor="schema-field-13">Тип значения</label>
+            <select id="schema-field-13" className="input" value={pdVt} onChange={(e) => setPdVt(Number(e.target.value))}>
               {valueTypeLabels.map((o) => (
                 <option key={o.v} value={o.v}>
                   {o.label}
@@ -512,8 +513,8 @@ export function SchemaPage() {
           </div>
           {(pdVt === ParameterValueTypes.Integer || pdVt === ParameterValueTypes.Number) && (
             <div>
-              <label>Единица измерения (необязательно)</label>
-              <select
+              <label htmlFor="schema-field-14">Единица измерения (необязательно)</label>
+              <select id="schema-field-14"
                 className="input"
                 value={pdMu === "" ? "" : String(pdMu)}
                 onChange={(e) => setPdMu(e.target.value ? Number.parseInt(e.target.value, 10) : "")}
@@ -529,8 +530,8 @@ export function SchemaPage() {
           )}
           {pdVt === ParameterValueTypes.Enum && (
             <div>
-              <label>Тип перечисления</label>
-              <select
+              <label htmlFor="schema-field-15">Тип перечисления</label>
+              <select id="schema-field-15"
                 className="input"
                 required
                 value={pdEc === "" ? "" : String(pdEc)}
@@ -548,7 +549,7 @@ export function SchemaPage() {
           <button type="submit" className="btn-warm" disabled={busy}>
             Создать описание параметра
           </button>
-        </form>
+        </ValidatedForm>
       </div>
 
       <div className="card">
@@ -557,8 +558,8 @@ export function SchemaPage() {
           Выберите класс в иерархии и добавьте к нему свойство (из уже созданных описаний), укажите группу — ту же, что «Подключение», или новую.
         </p>
         <div style={{ marginBottom: "1rem" }}>
-          <label>Класс изделия</label>
-          <select
+          <label htmlFor="schema-field-16">Класс изделия</label>
+          <select id="schema-field-16"
             className="input"
             style={{ maxWidth: "100%" }}
             disabled={busy}
@@ -617,13 +618,13 @@ export function SchemaPage() {
               </table>
             </div>
 
-            <form
+            <ValidatedForm
               style={{ display: "grid", gap: "0.65rem", maxWidth: "520px" }}
               onSubmit={(e) => void submitClassParameter(e)}
             >
               <div>
-                <label>Описание параметра</label>
-                <select
+                <label htmlFor="schema-field-17">Описание параметра</label>
+                <select id="schema-field-17"
                   className="input"
                   required
                   value={cpDef === "" ? "" : String(cpDef)}
@@ -638,8 +639,8 @@ export function SchemaPage() {
                 </select>
               </div>
               <div>
-                <label>Группа на карточке (необязательно)</label>
-                <select
+                <label htmlFor="schema-field-18">Группа на карточке (необязательно)</label>
+                <select id="schema-field-18"
                   className="input"
                   value={cpGroup === "" ? "" : String(cpGroup)}
                   onChange={(e) => setCpGroup(e.target.value ? Number.parseInt(e.target.value, 10) : "")}
@@ -653,8 +654,8 @@ export function SchemaPage() {
                 </select>
               </div>
               <div style={{ maxWidth: "140px" }}>
-                <label>Порядок в группе</label>
-                <input
+                <label htmlFor="schema-field-19">Порядок в группе</label>
+                <input autoComplete="off" id="schema-field-19"
                   className="input mono"
                   type="number"
                   value={cpSort}
@@ -662,7 +663,7 @@ export function SchemaPage() {
                 />
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <input type="checkbox" checked={cpReq} onChange={(e) => setCpReq(e.target.checked)} />
+                <input autoComplete="off" type="checkbox" checked={cpReq} onChange={(e) => setCpReq(e.target.checked)} />
                 Обязательный параметр
               </label>
               {selectedDef &&
@@ -670,8 +671,8 @@ export function SchemaPage() {
                   selectedDef.valueType === ParameterValueTypes.Number) && (
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
                     <div>
-                      <label>Мин. значение</label>
-                      <input
+                      <label htmlFor="schema-field-20">Мин. значение</label>
+                      <input autoComplete="off" id="schema-field-20"
                         className="input mono"
                         type="number"
                         step="any"
@@ -680,8 +681,8 @@ export function SchemaPage() {
                       />
                     </div>
                     <div>
-                      <label>Макс. значение</label>
-                      <input
+                      <label htmlFor="schema-field-21">Макс. значение</label>
+                      <input autoComplete="off" id="schema-field-21"
                         className="input mono"
                         type="number"
                         step="any"
@@ -695,9 +696,9 @@ export function SchemaPage() {
                 Добавить параметр к классу
               </button>
               {definitionsAvailableForClass.length === 0 && (
-                <div className="hint">Все описания параметров уже привязаны к этом классу — создайте новое описание выше.</div>
+                <div className="hint">Все описания параметров уже привязаны к этому классу. Новое описание можно создать в разделе «Описания параметров (глобальные свойства)».</div>
               )}
-            </form>
+            </ValidatedForm>
           </>
         )}
       </div>

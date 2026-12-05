@@ -58,7 +58,7 @@ public class BomController(AppDbContext db) : ControllerBase
     public Task<IActionResult> CreateVariant(VariantWrite input) => Write(async () => await service.CreateVariant(input));
     [HttpPost("preview")]
     public Task<IActionResult> Preview(VariantWrite input, [FromQuery] bool includeTotals = false) =>
-        Write(async () => includeTotals ? await service.Preview(input) : await service.Resolve(input.RevisionId, input.Values));
+        Write(async () => await service.Preview(input, includeTotals));
     [HttpGet("variants/{id:int}")]
     public async Task<IActionResult> Variant(int id) => Ok(await service.Variant(id));
     [HttpGet("variants/{id:int}/tree")]

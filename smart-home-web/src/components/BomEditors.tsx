@@ -28,15 +28,15 @@ export function SpecParameters({ parameters, options, onChange, readOnly = false
     {!parameters.length && <p className="hint">У изделия нет настраиваемых параметров. Можно перейти к компонентам; для обычного материала параметры не нужны.</p>}
     {parameters.map((p, i) => <fieldset className="card-nested bom-form" key={p.key} disabled={readOnly}>
       <legend>{p.name} · {types[p.type]}</legend>
-      <label className="checkbox-label"><input type="checkbox" checked={p.required} onChange={e => change(i, { required: e.target.checked })} /> Обязателен для исполнения</label>
+      <label className="checkbox-label"><input autoComplete="off" type="checkbox" checked={p.required} onChange={e => change(i, { required: e.target.checked })} /> Обязателен для исполнения</label>
       {(p.type === 1 || p.type === 2) && <div className="bom-grid">
-        <label>Минимум<input className="input" type="number" step={p.type === 1 ? "1" : "any"} value={p.min ?? ""} onChange={e => change(i, { min: e.target.value === "" ? null : Number(e.target.value) })} /></label>
-        <label>Максимум<input className="input" type="number" step={p.type === 1 ? "1" : "any"} value={p.max ?? ""} onChange={e => change(i, { max: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+        <label>Минимум<input autoComplete="off" className="input" type="number" step={p.type === 1 ? "1" : "any"} value={p.min ?? ""} onChange={e => change(i, { min: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+        <label>Максимум<input autoComplete="off" className="input" type="number" step={p.type === 1 ? "1" : "any"} value={p.max ?? ""} onChange={e => change(i, { max: e.target.value === "" ? null : Number(e.target.value) })} /></label>
       </div>}
       {p.type === 5 && <div>
         <p>Допустимые значения (снимите отметку, чтобы запретить)</p>
         {Object.entries({ ...p.enumLabels, ...options[p.key] }).map(([id, label]) => <label className="checkbox-label" key={id}>
-          <input type="checkbox" checked={p.enumIds.includes(Number(id))} onChange={e => change(i, { enumIds: e.target.checked ? [...p.enumIds, Number(id)] : p.enumIds.filter(x => x !== Number(id)), enumLabels: { ...p.enumLabels, ...options[p.key] } })} /> {label}
+          <input autoComplete="off" type="checkbox" checked={p.enumIds.includes(Number(id))} onChange={e => change(i, { enumIds: e.target.checked ? [...p.enumIds, Number(id)] : p.enumIds.filter(x => x !== Number(id)), enumLabels: { ...p.enumLabels, ...options[p.key] } })} /> {label}
         </label>)}
         {!p.enumIds.length && <p className="hint">Ни одного допустимого значения: заполнить этот параметр будет нельзя.</p>}
       </div>}
@@ -45,14 +45,14 @@ export function SpecParameters({ parameters, options, onChange, readOnly = false
           <option value="">Не задано</option>
           {p.enumIds.map(id => <option key={id} value={id}>{options[p.key]?.[id] ?? p.enumLabels?.[id] ?? id}</option>)}
           {p.default != null && !p.enumIds.includes(Number(p.default)) && <option value={p.default}>Вне допустимых значений: {p.default}</option>}
-        </select> : p.type === 3 ? <StringParameterInput name={`Значение по умолчанию: ${p.name}`} value={p.default == null ? "" : String(p.default)} onChange={value => change(i, { default: value || null })} /> : <input className="input" type={p.type === 1 || p.type === 2 ? "number" : p.type === 4 ? "datetime-local" : "text"}
+        </select> : p.type === 3 ? <StringParameterInput name={`Значение по умолчанию: ${p.name}`} value={p.default == null ? "" : String(p.default)} onChange={value => change(i, { default: value || null })} /> : <input autoComplete="off" className="input" type={p.type === 1 || p.type === 2 ? "number" : p.type === 4 ? "datetime-local" : "text"}
           step={p.type === 1 ? "1" : "any"} value={p.type === 4 ? isoToDateTimeLocal(p.default == null ? null : String(p.default)) : p.default ?? ""}
           onChange={e => change(i, { default: e.target.value === "" ? null : p.type === 1 || p.type === 2 ? Number(e.target.value) : p.type === 4 ? formatDateTimeLocal(e.target.value) : e.target.value })} />}
       </label>
       <p className="hint">Оставьте пустым, если значение должен выбрать пользователь. Для вычисляемого параметра значение задаёт формула.</p>
       {!readOnly && <details><summary>Не использовать этот параметр</summary>
         <p className="hint">Параметр останется в справочнике, но не будет предлагаться при подборе этого изделия. Его можно вернуть кнопкой подключения параметров.</p>
-        <button type="button" className="btn-ghost" disabled={canRemove ? !canRemove(p) : false} onClick={() => onChange(parameters.filter((_, j) => j !== i))}>Убрать «{p.name}» из настройки</button>
+        <button type="button" className="btn-ghost" disabled={canRemove ? !canRemove(p) : false} onClick={() => { if (window.confirm(`Убрать параметр «${p.name}» из настройки изделия?\nИзменение вступит в силу после сохранения спецификации.`)) onChange(parameters.filter((_, j) => j !== i)); }}>Убрать «{p.name}» из настройки</button>
         {canRemove && !canRemove(p) && <p className="hint">Сначала уберите использование этого параметра из условий и формул.</p>}
       </details>}
     </fieldset>)}

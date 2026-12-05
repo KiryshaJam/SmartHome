@@ -14,12 +14,12 @@ export function ClassNodeActions({ id, onSaved }: { id: number; onSaved: () => P
   return <section className="card" style={{ display: "grid", gap: ".6rem" }}>
     <h3>Изменение выбранного класса</h3>
     {error && <div className="error-banner" role="alert">{error}</div>}
-    <label><input type="checkbox" checked={configuration} onChange={e => setConfiguration(e.target.checked)} /> Использует конфигуратор</label>
+    <label><input autoComplete="off" type="checkbox" checked={configuration} onChange={e => setConfiguration(e.target.checked)} /> Использует конфигуратор</label>
     <button disabled={busy} onClick={() => void run(() => apiPut(`/api/classnodes/${id}/configuration`, { usesConfigurator: configuration }))}>Сохранить использование конфигуратора</button>
     <label>Новый родитель<select className="input" value={parent} onChange={e => setParent(e.target.value)}><option value="">Корень</option>{nodes.filter(n => n.id !== id && !n.isTerminal).map(n => <option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
     <button disabled={busy} onClick={() => void run(() => apiPut(`/api/classnodes/${id}/move`, { newParentId: parent ? Number(parent) : null }))}>Перенести класс</button>
-    <label>Порядок<input className="input" type="number" value={order} onChange={e => setOrder(Number(e.target.value))} /></label>
+    <label>Порядок<input autoComplete="off" className="input" type="number" value={order} onChange={e => setOrder(Number(e.target.value))} /></label>
     <button disabled={busy} onClick={() => void run(() => apiPut(`/api/classnodes/${id}/sort-order`, { sortOrder: order }))}>Сохранить порядок</button>
-    <button disabled={busy} className="btn-danger" onClick={() => { if (confirm("Удалить выбранный класс?")) void run(() => apiDelete(`/api/classnodes/${id}`)); }}>Удалить класс</button>
+    <button disabled={busy} className="btn-danger" onClick={() => { if (confirm(`Удалить класс «${nodes.find(n => n.id === id)?.name ?? id}»?\nЭто действие нельзя отменить.`)) void run(() => apiDelete(`/api/classnodes/${id}`)); }}>Удалить класс</button>
   </section>;
 }

@@ -1,3 +1,4 @@
+import { ValidatedForm } from "./ValidatedForm";
 import { useState, type FormEvent } from "react";
 import { createDepartment, createWorkCenter } from "../api/routes";
 import type { RouteLookups } from "../types/routes";
@@ -68,12 +69,12 @@ export function RouteResources({
       )}
       {notice && <p role="status">{notice}</p>}
       <div className="route-grid">
-        <form onSubmit={(e) => void submit(e, "department")}>
+        <ValidatedForm onSubmit={(e) => void submit(e, "department")}>
           <h3>Новое подразделение</h3>
           <fieldset disabled={busy}>
             <label>
               Название подразделения
-              <input
+              <input autoComplete="off"
                 className="input"
                 required
                 maxLength={256}
@@ -112,13 +113,13 @@ export function RouteResources({
               Создать подразделение
             </button>
           </fieldset>
-        </form>
-        <form onSubmit={(e) => void submit(e, "center")}>
+        </ValidatedForm>
+        <ValidatedForm onSubmit={(e) => void submit(e, "center")}>
           <h3>Новый рабочий центр</h3>
           <fieldset disabled={busy}>
             <label>
               Название рабочего центра
-              <input
+              <input autoComplete="off"
                 className="input"
                 required
                 maxLength={256}
@@ -173,7 +174,7 @@ export function RouteResources({
               Создать рабочий центр
             </button>
           </fieldset>
-        </form>
+        </ValidatedForm>
       </div>
       <h3>Созданные подразделения</h3>
       <ul>

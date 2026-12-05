@@ -17,6 +17,8 @@ export function ProductRoutePrice({
     [hasRoute, setHasRoute] = useState(false),
     [err, setErr] = useState(""),
     [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => { setPrice(product.purchasePrice?.toString() ?? ""); }, [product.purchasePrice]);
   useUnsavedChanges(price !== (product.purchasePrice?.toString() ?? ""));
   useEffect(() => {
     let active = true;
@@ -43,15 +45,16 @@ export function ProductRoutePrice({
     <section className="card">
       <label>
         Закупочная цена, ₽ за {unit}
-        <input
+        <input autoComplete="off"
           className="input"
           type="number"
           min="0"
           step="any"
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={(e) => { setPrice(e.target.value); setErr(""); setNotice(""); }}
           placeholder="Не задана"
         />
+      {price !== "" && Number(price) < 0 && <span className="field-error" role="alert">Цена должна быть не меньше нуля.</span>}
       </label>
       <p className="hint">
         Пустое поле — цена не задана. Нулевая цена учитывается как 0 ₽.
@@ -59,14 +62,14 @@ export function ProductRoutePrice({
       <div className="route-actions">
         <button
           className="btn-secondary"
-          disabled={busy}
+          disabled={busy || (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0))}
           onClick={() => {
             setBusy(true);
-            setErr("");
+            setErr(""); setNotice("");
             void apiPut(`/api/products/${product.id}/price`, {
               purchasePrice: price === "" ? null : Number(price),
             })
-              .then(onSaved)
+              .then(async () => { await onSaved(); setNotice(price === "" ? "Цена очищена: закупочная цена не задана." : "Закупочная цена сохранена."); })
               .catch((e) => setErr(String(e)))
               .finally(() => setBusy(false));
           }}
@@ -77,6 +80,7 @@ export function ProductRoutePrice({
           {hasRoute ? "Открыть маршрут" : "Создать маршрут"}
         </button>
       </div>
+      {notice && <p className="success-banner" role="status">{notice}</p>}
       {err && <div className="error-banner">{err}</div>}
     </section>
   );

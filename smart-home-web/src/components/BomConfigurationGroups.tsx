@@ -60,7 +60,7 @@ export function ConfigurationGroupEditor({ groups, parameters, onChange }: {
                       {parameter.enumIds.map(id => <option key={id} value={id}>{parameter.enumLabels?.[id] ?? id}</option>)}
                     </select>
                   ) : (
-                    <input className="input" type={datetime ? "datetime-local" : numeric ? "number" : "text"}
+                    <input autoComplete="off" className="input" type={datetime ? "datetime-local" : numeric ? "number" : "text"}
                       step={parameter?.type === 1 ? 1 : "any"} min={parameter?.min ?? undefined} max={parameter?.max ?? undefined}
                       disabled={!parameter} value={datetime ? String(predicate.value ?? "").replace(/Z$/, "") : predicate.value ?? ""}
                       onChange={event => {
@@ -70,7 +70,7 @@ export function ConfigurationGroupEditor({ groups, parameters, onChange }: {
                   )}
                 </label>
                 <button type="button" className="btn-ghost" disabled={group.length === 1}
-                  onClick={() => onChange(groups.map((g, j) => j === groupIndex ? g.filter((_, i) => i !== index) : g))}>
+                  onClick={() => { if (window.confirm(`Удалить условие ${index + 1} из группы ${groupIndex + 1}?\nИзменение вступит в силу после сохранения спецификации.`)) onChange(groups.map((g, j) => j === groupIndex ? g.filter((_, i) => i !== index) : g)); }}>
                   Удалить условие
                 </button>
               </div>
@@ -82,7 +82,7 @@ export function ConfigurationGroupEditor({ groups, parameters, onChange }: {
               Добавить условие
             </button>
             <button type="button" className="btn-ghost" disabled={groups.length === 1}
-              onClick={() => onChange(groups.filter((_, j) => j !== groupIndex))}>Удалить группу</button>
+              onClick={() => { if (window.confirm(`Удалить группу ${groupIndex + 1} со всеми её условиями?\nИзменение вступит в силу после сохранения спецификации.`)) onChange(groups.filter((_, j) => j !== groupIndex)); }}>Удалить группу</button>
           </div>
         </fieldset>
       ))}

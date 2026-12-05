@@ -43,10 +43,41 @@ public sealed class BomOrderService(AppDbContext db)
 
     public async Task<OrderDetailsDto> Save(int? id, OrderWrite input)
     {
-        if (string.IsNullOrWhiteSpace(input.Number) || input.Number.Length > 128 || input.Date == default || input.Lines.Count == 0 || input.Lines.Count > 500)
-            throw new ArgumentException("Заполните номер, дату и позиции заказа.");
-        if (input.Customer.Length > 256 || input.ContactPerson.Length > 256 || input.ContactDetails.Length > 256 || input.DueDate < input.Date)
-            throw new ArgumentException("Проверьте реквизиты и срок изготовления заказа.");
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(input.Number) || input.Number.Length > 128) errors["number"] = ["Укажите номер заказа длиной до 128 символов."];
+        if (input.Date == default) errors["date"] = ["Укажите дату заказа."];
+        if (input.Lines.Count == 0 || input.Lines.Count > 500) errors["lines"] = ["Добавьте от 1 до 500 позиций."];
+        if (input.Customer.Length > 256) errors["customer"] = ["Допустимо не больше 256 символов."];
+        if (input.ContactPerson.Length > 256) errors["contactPerson"] = ["Допустимо не больше 256 символов."];
+        if (input.ContactDetails.Length > 256) errors["contactDetails"] = ["Допустимо не больше 256 символов."];
+        if (input.DueDate < input.Date) errors["dueDate"] = ["Срок изготовления не может быть раньше даты заказа."];
+        for (var i = 0; i < input.Lines.Count; i++)
+        {
+            var line = input.Lines[i];
+            void Error(string field, string message) => errors[$"lines[{i}].{field}"] = [message];
+            if (line.Quantity <= 0 || line.Quantity > 1_000_000_000) Error("quantity", "Количество должно быть больше нуля и не больше 1000000000.");
+            var productId = line.ProductId;
+            if (productId == 0 && line.VariantId != null)
+                productId = await db.Set<ProductVariant>().Where(x => x.ConfiguredRevisionId == line.VariantId).Select(x => x.ProductId).SingleOrDefaultAsync();
+            var product = await db.Products.AsNoTracking().SingleOrDefaultAsync(x => x.Id == productId);
+            if (product == null) Error("productId", "Выберите изделие.");
+            if (product?.Kind == ProductKind.Configurable) Error("productId", "Создайте исполнение типового изделия.");
+            var variant = await db.Set<ProductVariant>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductId == productId);
+            if (variant != null && line.VariantId != null && line.VariantId != variant.ConfiguredRevisionId) Error("variantId", "BOM другого исполнения.");
+            var revision = variant?.ConfiguredRevisionId ?? line.VariantId;
+            var target = variant?.BaseProductId ?? productId;
+            if (revision != null && !await db.Set<BomRevision>().AnyAsync(x => x.Id == revision && x.ProductId == target && x.IsConfigured && x.IsFinalized)) Error("variantId", "Выберите готовый BOM этого изделия.");
+            if (line.CostMethod is not ("Purchase" or "Route")) Error("costMethod", "Выберите способ калькуляции: закупка по цене изделия или по маршруту.");
+            if (line.CostMethod != "Route" && line.RouteSettingId != null) Error("costMethod", "Для выбранного способа калькуляции маршрут не используется.");
+            if (line.CostMethod == "Route" && line.RouteSettingId == null) Error("routeSettingId", "Выберите маршрут.");
+            if (line.RouteSettingId != null && !await db.Set<TechRouteSetting>().AnyAsync(x => x.Id == line.RouteSettingId && x.ProductId == target && x.RevisionId == revision && x.Kind != "template")) Error("routeSettingId", "Маршрут не соответствует изделию и BOM.");
+        }
+        if (errors.Count != 0)
+        {
+            var exception = new ArgumentException("Исправьте отмеченные поля.");
+            exception.Data["errors"] = errors;
+            throw exception;
+        }
         var order = id == null ? new BomOrder { Number = input.Number.Trim(), Date = input.Date } : await Editable(id.Value, input.ExpectedUpdateToken);
         if (id == null && input.ExpectedUpdateToken != null) throw new ArgumentException("Неверный токен нового заказа.");
         if (order.Number != input.Number.Trim() || order.Date != input.Date) throw new ArgumentException("Номер и дата заказа зафиксированы.");
@@ -67,7 +98,7 @@ public sealed class BomOrderService(AppDbContext db)
             var target = variant?.BaseProductId ?? productId;
             if (revisionId != null && !await db.Set<BomRevision>().AnyAsync(x => x.Id == revisionId && x.ProductId == target && x.IsConfigured && x.IsFinalized))
                 throw new ArgumentException("Выберите готовый BOM этого изделия.");
-            if (line.CostMethod is not ("None" or "Purchase" or "Route") || (line.CostMethod == "Route") != (line.RouteSettingId != null))
+            if (line.CostMethod is not ("Purchase" or "Route") || (line.CostMethod == "Route") != (line.RouteSettingId != null))
                 throw new ArgumentException("Выберите способ калькуляции и соответствующий маршрут.");
             if (line.RouteSettingId != null && !await db.Set<TechRouteSetting>().AnyAsync(x => x.Id == line.RouteSettingId && x.ProductId == target && x.RevisionId == revisionId && x.Kind != "template"))
                 throw new ArgumentException("Маршрут не соответствует изделию и готовому BOM.");
@@ -96,23 +127,37 @@ public sealed class BomOrderService(AppDbContext db)
     public async Task<OrderDetailsDto> Calculate(int id, int token)
     {
         var order = await Editable(id, token);
+        var errors = new Dictionary<string, string[]>();
         foreach (var line in order.Lines)
         {
-            line.MaterialCost = line.LaborCost = line.TotalCost = line.Minutes = line.UnitPrice = null;
-            line.CalculatedAt = DateTime.UtcNow;
-            if (line.CostMethod == "Purchase")
+            try
             {
-                line.UnitPrice = await db.Products.Where(x => x.Id == line.ProductId).Select(x => x.PurchasePrice).SingleAsync();
-                line.MaterialCost = line.UnitPrice * line.Quantity;
-                line.LaborCost = line.Minutes = 0;
-                line.TotalCost = line.MaterialCost;
+                line.MaterialCost = line.LaborCost = line.TotalCost = line.Minutes = line.UnitPrice = null;
+                line.CalculatedAt = DateTime.UtcNow;
+                if (line.CostMethod == "Purchase")
+                {
+                    line.UnitPrice = await db.Products.Where(x => x.Id == line.ProductId).Select(x => x.PurchasePrice).SingleAsync();
+                    line.MaterialCost = line.UnitPrice * line.Quantity;
+                    line.LaborCost = line.Minutes = 0;
+                    line.TotalCost = line.MaterialCost;
+                }
+                else if (line.CostMethod == "Route" && line.RouteSettingId is int routeId)
+                {
+                    var result = JsonSerializer.SerializeToElement(await new RouteService(db).Calculate(routeId, line.Quantity, null));
+                    decimal? Value(string key) => result.GetProperty(key).ValueKind == JsonValueKind.Null ? null : result.GetProperty(key).GetDecimal();
+                    line.MaterialCost = Value("materialCost"); line.LaborCost = Value("laborCost"); line.TotalCost = Value("total"); line.Minutes = Value("minutes");
+                }
             }
-            else if (line.CostMethod == "Route" && line.RouteSettingId is int routeId)
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
             {
-                var result = JsonSerializer.SerializeToElement(await new RouteService(db).Calculate(routeId, line.Quantity, null));
-                decimal? Value(string key) => result.GetProperty(key).ValueKind == JsonValueKind.Null ? null : result.GetProperty(key).GetDecimal();
-                line.MaterialCost = Value("materialCost"); line.LaborCost = Value("laborCost"); line.TotalCost = Value("total"); line.Minutes = Value("minutes");
+                errors[$"lines[{line.SortOrder}]"] = [e.Message];
             }
+        }
+        if (errors.Count != 0)
+        {
+            var exception = new ArgumentException("Не удалось рассчитать отмеченные позиции.");
+            exception.Data["errors"] = errors;
+            throw exception;
         }
         order.UpdateToken++;
         await db.SaveChangesAsync();

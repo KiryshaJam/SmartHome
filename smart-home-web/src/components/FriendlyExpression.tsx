@@ -15,7 +15,7 @@ function negativeNumber(e: Expression) {
 function NumericLiteralInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
-  return <input className="input" type="number" step="any" value={draft} onChange={e => {
+  return <input autoComplete="off" className="input" type="number" step="any" value={draft} onChange={e => {
     setDraft(e.target.value);
     if (/^-?\d+(?:\.\d+)?$/.test(e.target.value)) onChange(e.target.value);
   }} onBlur={() => {
@@ -102,7 +102,7 @@ function ConditionControls({ node, context, onChange }: { node: Expression; cont
         <option value="never">Всегда запрещено</option>
         {kind === "advanced" && <option value="advanced">Сложное условие без изменений</option>}
       </select></label>
-      <label className="checkbox-label"><input type="checkbox" checked={inverted} onChange={e => onChange(e.target.checked ? { kind: "unary", op: "NOT", operand: core } : core)} />{isGroup ? "Запретить это сочетание" : "Обратить условие"}</label>
+      <label className="checkbox-label"><input autoComplete="off" type="checkbox" checked={inverted} onChange={e => onChange(e.target.checked ? { kind: "unary", op: "NOT", operand: core } : core)} />{isGroup ? "Запретить это сочетание" : "Обратить условие"}</label>
     </div>
 </> : <details className="expression-source"><summary>Другой тип условия / обратное условие</summary>    <div className="bom-grid">
       <label>Что проверять<select className="input" aria-label="Что проверять" value={kind} onChange={e => {
@@ -119,10 +119,10 @@ function ConditionControls({ node, context, onChange }: { node: Expression; cont
         <option value="never">Всегда запрещено</option>
         {kind === "advanced" && <option value="advanced">Сложное условие без изменений</option>}
       </select></label>
-      <label className="checkbox-label"><input type="checkbox" checked={inverted} onChange={e => onChange(e.target.checked ? { kind: "unary", op: "NOT", operand: core } : core)} />{isGroup ? "Запретить это сочетание" : "Обратить условие"}</label>
+      <label className="checkbox-label"><input autoComplete="off" type="checkbox" checked={inverted} onChange={e => onChange(e.target.checked ? { kind: "unary", op: "NOT", operand: core } : core)} />{isGroup ? "Запретить это сочетание" : "Обратить условие"}</label>
     </div>
 </details>}
-    {inverted && !isGroup && <label className="checkbox-label"><input type="checkbox" checked onChange={() => onChange(core)} />Запретить выбранное условие</label>}
+    {inverted && !isGroup && <label className="checkbox-label"><input autoComplete="off" type="checkbox" checked onChange={() => onChange(core)} />Запретить выбранное условие</label>}
     {isComparison && <div className="friendly-comparison">
       {core.left.kind === "reference" ? <label>Параметр<select className="input" aria-label="Параметр" value={core.left.key} onChange={e => {
         const p = context.parameters.find(p => p.key === e.target.value);
@@ -140,7 +140,7 @@ function ConditionControls({ node, context, onChange }: { node: Expression; cont
     </select></label>}
     {isGroup && logicalChildren(core, core.op).map((child, i, children) => <fieldset key={i} className="condition-item"><legend>Условие {i + 1}</legend>
       <ConditionControls node={child} context={context} onChange={next => change(joinConditions(children.map((x, j) => i === j ? next : x), groupOp))} />
-      <button type="button" className="btn-ghost" onClick={() => change(joinConditions(children.filter((_, j) => i !== j), groupOp))}>Убрать условие {i + 1}</button>
+      <button type="button" className="btn-ghost" onClick={() => { if (window.confirm(`Убрать условие ${i + 1} из выражения?\nИзменение вступит в силу после сохранения настройки.`)) change(joinConditions(children.filter((_, j) => i !== j), groupOp)); }}>Убрать условие {i + 1}</button>
     </fieldset>)}
     {!isGroup && <button type="button" className="btn-ghost" onClick={() => onChange({ kind: "binary", op: "AND", left: node, right: defaultCondition(context.parameters) })}>Добавить ещё условие</button>}
     {isGroup && <button type="button" className="btn-secondary" onClick={() => change({ kind: "binary", op: groupOp, left: core, right: defaultCondition(context.parameters) })}>Добавить ещё условие</button>}
@@ -174,7 +174,7 @@ export function ExpressionField({ label, value, onChange, parameters, components
     <details className="expression-advanced" onToggle={e => setAdvanced(e.currentTarget.open)}><summary>Дополнительно: другие способы задания</summary>
       <p className="hint">Для сложных условий и вычислений. Открыты дополнительные источники значений и типы условий в полях выше. Для обычной настройки этот раздел не нужен. Исходные обозначения параметров:</p>
       <ul>{parameters.map(p => <li key={p.key}>{p.name}: <code>{p.key}</code></li>)}{components.map(c => <li key={c.id}>{c.name} входит в состав: <code>has_{c.id}</code></li>)}</ul>
-      <label>Исходное выражение<input ref={input} className="input mono" value={value} onChange={e => onChange(e.target.value)} /></label>
+      <label>Исходное выражение<input autoComplete="off" ref={input} className="input mono" value={value} onChange={e => onChange(e.target.value)} /></label>
       <label>Вставить обозначение<select className="input" aria-label="Вставить обозначение" value="" onChange={e => {
         const start = input.current?.selectionStart ?? value.length;
         const end = input.current?.selectionEnd ?? value.length;
@@ -186,17 +186,17 @@ export function ExpressionField({ label, value, onChange, parameters, components
   </fieldset>;
 }
 
-export function StringParameterInput({ name, value, onChange, placeholder = "Не задано" }: {
-  name: string; value: string; onChange: (value: string) => void; placeholder?: string;
+export function StringParameterInput({ name, value, onChange, isDisabled, placeholder = "Не задано" }: {
+  name: string; value: string; onChange: (value: string) => void; isDisabled?: (value: string) => boolean; placeholder?: string;
 }) {
   const [custom, setCustom] = useState(false);
-  if (!/подключ/i.test(name) || custom) return <input className="input" aria-label={name} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />;
+  if (!/подключ/i.test(name) || custom) return <input autoComplete="off" className="input" aria-label={name} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />;
   return <select className="input" aria-label={name} value={value} onChange={e => {
     if (e.target.value === "__custom__") { setCustom(true); onChange(""); }
     else onChange(e.target.value);
   }}>
     <option value="">{placeholder}</option>
-    {connectionOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    {connectionOptions.map(o => <option key={o.value} value={o.value} disabled={isDisabled?.(o.value)}>{o.label}</option>)}
     {value && !connectionOptions.some(o => o.value === value) && <option value={value}>{value}</option>}
     <option value="__custom__">Другое значение…</option>
   </select>;

@@ -33,7 +33,7 @@ export function ParameterValueEditor({
 }) {
   if (valueType === 1) {
     return (
-      <input aria-label="Значение параметра"
+      <input autoComplete="off" aria-label="Значение параметра"
         className="input mono"
         type="number"
         step={1}
@@ -49,7 +49,7 @@ export function ParameterValueEditor({
   }
   if (valueType === 2) {
     return (
-      <input aria-label="Значение параметра"
+      <input autoComplete="off" aria-label="Значение параметра"
         className="input mono"
         type="number"
         step="any"
@@ -65,7 +65,7 @@ export function ParameterValueEditor({
   }
   if (valueType === 3) {
     return (
-      <input aria-label="Значение параметра"
+      <input autoComplete="off" aria-label="Значение параметра"
         className="input"
         type="text"
         maxLength={1024}
@@ -76,7 +76,7 @@ export function ParameterValueEditor({
   }
   if (valueType === 4) {
     return (
-      <input aria-label="Значение параметра"
+      <input autoComplete="off" aria-label="Значение параметра"
         className="input mono"
         type="datetime-local"
         value={isoToDateTimeLocal(dateTimeValue)}
