@@ -12,6 +12,8 @@ public class SpecPosition
     public int UnitId { get; set; }
     public int SortOrder { get; set; }
     public string? Condition { get; set; }
+    public int? ConfigurationFunctionId { get; set; }
+    public List<List<ConfigurationPredicate>>? ConfigurationGroups { get; set; }
     public string? Formula { get; set; }
     public int? ChildVariantId { get; set; }
     public Dictionary<string, string> Bindings { get; set; } = [];

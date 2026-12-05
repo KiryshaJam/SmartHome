@@ -21,7 +21,10 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddControllers().AddJsonOptions(options =>
-    options.JsonSerializerOptions.Converters.Add(new SmartHome.Infrastructure.UtcDateTimeConverter()));
+{
+    options.JsonSerializerOptions.MaxDepth = SmartHome.Bom.BomJson.Options.MaxDepth;
+    options.JsonSerializerOptions.Converters.Add(new SmartHome.Infrastructure.UtcDateTimeConverter());
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

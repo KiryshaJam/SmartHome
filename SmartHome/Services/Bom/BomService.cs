@@ -95,6 +95,7 @@ public sealed partial class BomService(AppDbContext db)
             Classes = await Classes(product.ClassNodeId),
             Positions = input.Positions,
             Rules = input.Rules,
+            ConfigurationRejections = input.ConfigurationRejections,
             Calculations = input.Calculations,
             Parameters = parameters
         };
@@ -109,9 +110,17 @@ public sealed partial class BomService(AppDbContext db)
                     throw new ArgumentException($"Значение по умолчанию параметра {p.Name} вне допустимых значений.");
             }
         }
-        if (doc.Positions.Count > 500 || doc.Rules.Count > 100 || doc.Calculations.Count > 100) throw new ArgumentException("Слишком много позиций или правил.");
+        if (doc.Positions.Count > 500 || doc.Rules.Count > 100 || doc.ConfigurationRejections.Count > 100 || doc.Calculations.Count > 100)
+            throw new ArgumentException("Слишком много позиций или правил.");
         foreach (var p in doc.Positions.Where(x => !x.Excluded))
         {
+            if (p.ConfigurationGroups != null)
+            {
+                if (!string.IsNullOrWhiteSpace(p.Condition))
+                    throw new ArgumentException("Выберите один формат условия включения.");
+                p.Condition = null;
+                CheckGroups(p.ConfigurationGroups, doc.Parameters);
+            }
             if (p.Amount <= 0 || p.Amount > 1_000_000_000 || p.ForQuantity <= 0 || p.ForQuantity > 1_000_000_000 || p.Amount / p.ForQuantity > 1_000_000_000)
                 throw new ArgumentException("Норма и знаменатель должны быть положительными и ограниченными.");
             if (p.RevisionId == 0) p.RevisionId = (await Latest(p.ComponentId))?.Id ?? throw new ArgumentException("Сначала задайте единицу и сохраните спецификацию компонента.");
@@ -131,6 +140,13 @@ public sealed partial class BomService(AppDbContext db)
                 ValidateType(target, value);
             }
         }
+        foreach (var rejection in doc.ConfigurationRejections)
+        {
+            if (string.IsNullOrWhiteSpace(rejection.Message) || rejection.Message.Length > 512)
+                throw new ArgumentException("Укажите сообщение запрета конфигурации.");
+            CheckGroups(rejection.Groups, doc.Parameters);
+        }
+        foreach (var excluded in doc.Positions.Where(x => x.Excluded)) excluded.ConfigurationGroups = null;
         var effectivePositions = (basis?.Positions ?? []).Where(x => !doc.Positions.Any(o => o.Id == x.Id)).Concat(doc.Positions).Where(x => !x.Excluded).ToList();
         CheckExpressions(doc, effectivePositions);
         var revisionId = await Scalar<int>("SELECT register_change(@product,@unit,@previous,@base,@document,@reason)",
@@ -197,7 +213,7 @@ public sealed partial class BomService(AppDbContext db)
         }
         return Expressions.Value(value);
     }
-    public async Task<ResolvedNode> Resolve(int revisionId, Dictionary<string, JsonElement> supplied, HashSet<int>? path = null, int depth = 0)
+    private async Task<ResolvedNode> ResolveCompatible(int revisionId, Dictionary<string, JsonElement> supplied, HashSet<int>? path = null, int depth = 0)
     {
         var r = await Revision(revisionId); var doc = await Effective(r);
         path = path == null ? [] : new HashSet<int>(path);
@@ -222,7 +238,18 @@ public sealed partial class BomService(AppDbContext db)
             ValidateType(p, v);
             if (v is decimal n && (p.Min != null && n < p.Min || p.Max != null && n > p.Max || p.Type == 5 && !p.EnumIds.Contains((int)n))) throw new ArgumentException($"Значение параметра {p.Name} вне допустимого диапазона или перечисления.");
         }
-        var active = doc.Positions.Where(x => !x.Excluded && (string.IsNullOrWhiteSpace(x.Condition) || Expressions.Boolean(Eval(x.Condition, values)))).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList();
+        var resolvedValues = values.ToDictionary(x => x.Key, x => JsonSerializer.SerializeToElement(x.Value, BomJson.Options));
+        foreach (var rejection in doc.ConfigurationRejections)
+            if (await Matches(rejection.FunctionId!.Value, resolvedValues)) throw new ArgumentException(rejection.Message);
+
+        var active = new List<SpecPosition>();
+        foreach (var position in doc.Positions.Where(x => !x.Excluded).OrderBy(x => x.SortOrder).ThenBy(x => x.Id, StringComparer.Ordinal))
+        {
+            var include = position.ConfigurationFunctionId is int functionId
+                ? await Matches(functionId, resolvedValues)
+                : string.IsNullOrWhiteSpace(position.Condition) || Expressions.Boolean(Eval(position.Condition, values));
+            if (include) active.Add(position);
+        }
         var included = active.Select(x => x.ComponentId).ToHashSet();
         foreach (var rule in doc.Rules) if (!Expressions.Boolean(Eval(rule.Expression, values, included))) throw new ArgumentException(rule.Message);
         var result = new ResolvedNode
@@ -234,7 +261,7 @@ public sealed partial class BomService(AppDbContext db)
             Unit = doc.UnitName,
             Classes = doc.Classes,
             Source = doc,
-            Values = values.ToDictionary(x => x.Key, x => JsonSerializer.SerializeToElement(x.Value, BomJson.Options))
+            Values = resolvedValues
         };
         foreach (var pos in active)
         {
@@ -250,7 +277,7 @@ public sealed partial class BomService(AppDbContext db)
             else
             {
                 var bindings = pos.Bindings.ToDictionary(x => x.Key, x => JsonSerializer.SerializeToElement(Eval(x.Value, values), BomJson.Options));
-                child = await Resolve(pos.RevisionId, bindings, path, depth + 1);
+                child = await ResolveCompatible(pos.RevisionId, bindings, path, depth + 1);
             }
             child.Amount = amount; child.ForQuantity = pos.ForQuantity;
             child.PositionId = pos.Id; child.Quantity = checked(amount / pos.ForQuantity);
@@ -311,7 +338,7 @@ public sealed partial class BomService(AppDbContext db)
         var basis = await db.Products.AsNoTracking().SingleAsync(x => x.Id == r.ProductId);
         var p = new Product { Name = input.Name.Trim(), ShortName = input.ShortName.Trim(), ClassNodeId = basis.ClassNodeId, Kind = basis.Kind }; db.Add(p); await db.SaveChangesAsync();
         var doc = await Effective(r);
-        var created = await Save(p.Id, new SpecWrite { UnitId = r.UnitId, Reason = input.Reason, Rules = doc.Rules, Calculations = doc.Calculations }, r.Id);
+        var created = await Save(p.Id, new SpecWrite { UnitId = r.UnitId, Reason = input.Reason, Rules = doc.Rules, ConfigurationRejections = doc.ConfigurationRejections, Calculations = doc.Calculations }, r.Id);
         return new { productId = p.Id, revision = created };
     }
 }
