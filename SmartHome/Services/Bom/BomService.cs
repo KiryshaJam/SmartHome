@@ -198,7 +198,7 @@ public sealed partial class BomService(AppDbContext db)
             2 => v is decimal,
             3 => v is string s && s.Length <= 1024 && (!p.Required || !string.IsNullOrWhiteSpace(s)),
             4 => v is DateTime,
-            5 => v is decimal e && e == decimal.Truncate(e),
+            5 => v is decimal e && e == decimal.Truncate(e) && e >= int.MinValue && e <= int.MaxValue,
             _ => false
         };
         if (!valid) throw new ArgumentException($"Неверный тип параметра {p.Name} ({p.Key}).");

@@ -643,8 +643,44 @@ button:disabled,
   #order-print thead { display: table-header-group; }
 }
 
-.order-line { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.bom-grid.order-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .order-line-note { grid-column: 1 / -1; margin: 0; }
 .order-line legend { padding: 0 .35rem; }
 .order-line button { justify-self: start; }
-@media (max-width: 600px) { .order-line { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .bom-grid.order-line { grid-template-columns: minmax(0, 1fr); } }
+
+.field-error { display: block; color: var(--danger, #b42318); font-size: .9rem; margin-top: .25rem; }
+.bom-panel button { word-break: normal; overflow-wrap: normal; hyphens: none; }
+
+.bom-grid > label { align-self: start; }
+.bom-grid.configuration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.configuration-fields > label, .order-line > label { display: flex; flex-direction: column; gap: .25rem; }
+.field-feedback { display: block; line-height: 1.3; font-size: .9rem; }
+.field-feedback .field-error { margin: 0; font-size: inherit; line-height: inherit; }
+.configuration-fields .hint { line-height: 1.4; }
+.order-line > label.order-line-note .hint { line-height: 1.4; }
+.catalog-configuration > summary { cursor: pointer; padding: .6rem 0; font-weight: 600; }
+.catalog-configuration .configuration-form { display: grid; gap: .7rem; min-width: 0; margin: 0; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.configuration-form > label { display: flex; flex-direction: column; gap: .25rem; }
+.configuration-form > button { justify-self: start; }
+.action-feedback:empty { display: none; }
+.action-feedback > p { margin: .5rem 0 0; }
+.order-dirty-status:empty { display: none; }
+.order-dirty-status > p { margin: 0; }
+@media (max-width: 600px) { .bom-grid.configuration-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.field-feedback:empty { display: none; }
+
+.route-editor { scroll-margin-top: 1rem; }
+
+.input[aria-invalid="true"],
+.input:has(+ .field-error),
+.input:has(+ .field-feedback > .field-error) {
+  border-color: var(--error-text);
+}
+
+.input[aria-invalid="true"]:focus,
+.input:has(+ .field-error):focus,
+.input:has(+ .field-feedback > .field-error):focus {
+  box-shadow: 0 0 0 2px var(--error-bg);
+}

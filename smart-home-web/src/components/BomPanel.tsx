@@ -1,3 +1,4 @@
+import { ValidatedForm } from "./ValidatedForm";
 import { ConfigurationGroupEditor, type ConfigurationGroups } from "./BomConfigurationGroups";
 import { ExpressionField, StringParameterInput } from "./FriendlyExpression";
 import { describeExpression, defaultCondition, writeExpression, expressionReferences, humanizeBomError } from "../utils/bomExpressions";
@@ -18,6 +19,7 @@ export interface SpecParam {
   enumIds: number[];
   enumLabels?: Record<string, string>;
   unitName?: string | null;
+  forbiddenGroups?: ConfigurationGroups;
   default: string | number | null;
 }
 interface Position {
@@ -117,23 +119,66 @@ export function TotalsTable({ rows }: { rows: Total[] }) {
   );
 }
 
+function forbiddenValue(p: SpecParam, value: string | number, parameters: SpecParam[], values: Record<string, string | number>) {
+  return p.forbiddenGroups?.some(group => group.length > 0 && group.every(predicate => {
+    const target = parameters.find(x => x.definitionId === predicate.definitionId);
+    if (!target) return false;
+    const actual = target.key === p.key ? value : values[target.key] ?? target.default;
+    if (actual == null || actual === "" || predicate.value == null) return false;
+    const a = actual, b = predicate.value;
+    switch (predicate.operator) {
+      case "=": return a === b;
+      case "!=": return a !== b;
+      case "<": return a < b;
+      case "<=": return a <= b;
+      case ">": return a > b;
+      case ">=": return a >= b;
+      default: return false;
+    }
+  })) ?? false;
+}
+
+export function configurationErrors(parameters: SpecParam[], values: Record<string, string | number>) {
+  return Object.fromEntries(parameters.flatMap(p => {
+    const v = values[p.key] ?? p.default;
+    let error = "";
+    if (v == null || v === "") { if (p.required) error = "Заполните обязательное поле."; }
+    else if (p.type === 1 || p.type === 2) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) error = "Введите число.";
+      else if (p.type === 1 && !Number.isInteger(n)) error = "Введите целое число.";
+      else if (p.min != null && n < p.min) error = `Значение должно быть не меньше ${p.min}.`;
+      else if (p.max != null && n > p.max) error = `Значение должно быть не больше ${p.max}.`;
+    } else if (p.type === 5 && !p.enumIds.includes(Number(v))) error = "Выберите допустимое значение.";
+    if (!error && v != null && forbiddenValue(p, v, parameters, values)) error = "Значение запрещено для выбранной конфигурации.";
+    return error ? [[p.key, error]] : [];
+  }));
+}
+
 export function VariantFields({
   parameters,
   calculations,
   values,
   onChange,
+  showErrors = false,
 }: {
   parameters: SpecParam[];
   calculations: Record<string, string>;
   values: Record<string, string | number>;
   onChange: (v: Record<string, string | number>) => void;
+  showErrors?: boolean;
 }) {
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const errors = configurationErrors(parameters.filter(p => !calculations[p.key]), values);
   return (
-    <div className="bom-grid">
+    <div className="bom-grid configuration-fields" onBlurCapture={e => {
+      const key = (e.target as HTMLElement).closest("[data-parameter]")?.getAttribute("data-parameter");
+      if (key) setTouched(current => ({ ...current, [key]: true }));
+    }}>
       {parameters
         .filter((p) => !calculations[p.key])
         .map((p) => (
-          <label key={p.key}>
+          <label key={p.key} data-parameter={p.key}>
             {p.name}{p.unitName ? `, ${p.unitName}` : ""} {p.required ? "*" : ""}
             {p.type === 5 ? (
               <select
@@ -148,14 +193,14 @@ export function VariantFields({
               >
                 <option value="">— значение по умолчанию —</option>
                 {p.enumIds.map((id) => (
-                  <option key={id} value={id}>
+                  <option key={id} value={id} disabled={forbiddenValue(p, id, parameters, values)}>
                     {p.enumLabels?.[id] ?? `Значение #${id}`}
                   </option>
                 ))}
               </select>
-            ) : p.type === 3 ? <StringParameterInput name={p.name} value={String(values[p.key] ?? "")} placeholder={p.default == null ? "Выберите значение" : `По умолчанию: ${parameterValue(p, p.default)}`}
+            ) : p.type === 3 ? <StringParameterInput name={p.name} isDisabled={value => forbiddenValue(p, value, parameters, values)} value={String(values[p.key] ?? "")} placeholder={p.default == null ? "Выберите значение" : `По умолчанию: ${parameterValue(p, p.default)}`}
               onChange={value => { const next = { ...values }; if (value === "") delete next[p.key]; else next[p.key] = value; onChange(next); }} /> : (
-              <input
+              <input autoComplete="off"
                 className="input"
                 type={
                   p.type === 1 || p.type === 2
@@ -183,6 +228,7 @@ export function VariantFields({
                 }}
               />
             )}
+            <span className="field-feedback">{errors[p.key] && (showErrors || touched[p.key] || values[p.key] != null) && <span className="field-error" role="alert">{errors[p.key]}</span>}</span>
             <span className="hint">{p.min != null ? `от ${p.min} ` : ""}{p.max != null ? `до ${p.max} · ` : ""}По умолчанию: {parameterValue(p, p.default)}</span>
           </label>
         ))}
@@ -193,6 +239,7 @@ export function variantValues(
   parameters: SpecParam[],
   values: Record<string, string | number>,
 ) {
+  if (Object.keys(configurationErrors(parameters, values)).length) throw new Error("Исправьте значения параметров в отмеченных полях.");
   return Object.fromEntries(
     Object.entries(values).map(([k, v]) => [
       k,
@@ -232,6 +279,7 @@ export function BomPanel({
   const [prepareAsMaterial, setPrepareAsMaterial] = useState(false);
   const [newComponentUnitId, setNewComponentUnitId] = useState(0);
   const [previewResult, setPreviewResult] = useState<{ tree: ResolvedNode; totals: Total[] } | null>(null);
+  const [configurationAttempted, setConfigurationAttempted] = useState(false);
   const [configurationRejections, setConfigurationRejections] = useState<ConfigurationRejection[]>([]);
   const [savedNode, setSavedNode] = useState<ResolvedNode | null>(null);
   const [spec, setSpec] = useState<Spec | null>(null),
@@ -362,7 +410,9 @@ export function BomPanel({
       active = false;
     };
   }, [editor?.componentId, editor?.revisionId]);
+  const retryAction = useRef<(() => Promise<void>) | null>(null);
   async function run(action: () => Promise<void>) {
+    retryAction.current = action;
     setBusy(true);
     setError("");
     setNotice("");
@@ -379,12 +429,17 @@ export function BomPanel({
     setEditor({ ...p, bindings: { ...p.bindings } });
   }
   function exclude(p: Position) {
+    if (!window.confirm(`Исключить компонент «${name(p.componentId)}» из состава?\nИзменение вступит в силу после сохранения спецификации.`)) return;
     setPositions([
       ...positions.filter((x) => x.id !== p.id),
       { ...p, excluded: true, inherited: false },
     ]);
   }
   function remove(p: Position) {
+    const restoreBase = spec?.baseEffective?.positions.some(x => x.id === p.id);
+    if (!window.confirm(restoreBase
+      ? `Отменить собственные изменения компонента «${name(p.componentId)}» и вернуть позицию базы?\nИзменение вступит в силу после сохранения спецификации.`
+      : `Удалить компонент «${name(p.componentId)}» из состава?\nИзменение вступит в силу после сохранения спецификации.`)) return;
     setPositions(positions.filter((x) => x.id !== p.id));
   }
   const dirty = baseline !== "" && (baseline !== JSON.stringify([positions, rules, configurationRejections, calculations, parameters, unitId]) || !!reason.trim());
@@ -405,6 +460,7 @@ export function BomPanel({
     };
   }, [productId, historical?.revision?.id, spec?.revision?.id, values, variantName, dirty]);
   useEffect(() => { setSavedNode(null); }, [variantId]);
+  useEffect(() => { setConfigurationAttempted(false); }, [productId, spec?.revision?.id]);
   const usedParameterKeys = [
     ...rules.map(r => r.expression), ...Object.values(calculations),
     ...effective.flatMap(p => [p.condition ?? "", p.formula ?? "", ...Object.values(p.bindings)]),
@@ -437,6 +493,7 @@ export function BomPanel({
       {error && (
         <div className="error-banner" role="alert">
           {friendlyMessage(error)}
+          <button type="button" disabled={busy || (!retryAction.current && dirty)} onClick={() => void run(retryAction.current ?? load)}>Повторить запрос</button>
         </div>
       )}
       {notice && <p className="success-banner" role="status">{notice}</p>}
@@ -583,7 +640,7 @@ export function BomPanel({
       )}
       </div>
       {editor && !historical && (
-        <form
+        <ValidatedForm
           className="card-nested bom-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -638,7 +695,7 @@ export function BomPanel({
           </label>
           {editor.componentId > 0 && child && !child.revision && <div className="card-nested bom-form">
             <p>Этот компонент ещё не настроен.</p>
-            <label className="checkbox-label"><input type="checkbox" checked={prepareAsMaterial} onChange={e => setPrepareAsMaterial(e.target.checked)} />Использовать как материал без вложенных компонентов</label>
+            <label className="checkbox-label"><input autoComplete="off" type="checkbox" checked={prepareAsMaterial} onChange={e => setPrepareAsMaterial(e.target.checked)} />Использовать как материал без вложенных компонентов</label>
             {prepareAsMaterial && <label>Единица расхода нового компонента<select className="input" aria-label="Единица расхода нового компонента" value={newComponentUnitId || units.find(u => u.shortName === "шт.")?.id || units[0]?.id || 0} onChange={e => setNewComponentUnitId(Number(e.target.value))}>
               {units.map(u => <option key={u.id} value={u.id}>{u.name} ({u.shortName})</option>)}
             </select></label>}
@@ -646,7 +703,7 @@ export function BomPanel({
           <div className="bom-grid">
             <label>
               Расход
-              <input
+              <input autoComplete="off"
                 className="input"
                 type="number"
                 min="0.000000001"
@@ -686,7 +743,7 @@ export function BomPanel({
           <details className="card-nested"><summary>Вложенный состав и дополнительные настройки</summary>
             <label>
               Норма указана на сколько изделий
-              <input
+              <input autoComplete="off"
                 className="input"
                 type="number"
                 min="0.000000001"
@@ -700,7 +757,7 @@ export function BomPanel({
             </label>
             <label>
               Порядок
-              <input
+              <input autoComplete="off"
                 className="input"
                 type="number"
                 value={editor.sortOrder}
@@ -765,7 +822,7 @@ export function BomPanel({
           >
             Отмена
           </button>
-        </form>
+        </ValidatedForm>
       )}
       </div>
       <div hidden={tab !== "rules"} className="bom-form">
@@ -773,7 +830,7 @@ export function BomPanel({
       {!historical && <button className="btn-secondary" disabled={busy} onClick={() => void run(importCatalogParameters)}>Подключить параметры из справочника</button>}
       {!historical && catalogChoices && catalogChoices.length > 0 && <fieldset className="card-nested bom-form"><legend>Какие параметры нужны этому изделию?</legend>
         <p className="hint">Отметьте только те параметры, которые пользователь будет выбирать при подборе изделия.</p>
-        {catalogChoices.map(p => <label className="checkbox-label" key={p.key}><input type="checkbox" checked={selectedParameterKeys.includes(p.key)} onChange={e => setSelectedParameterKeys(current => e.target.checked ? [...current, p.key] : current.filter(key => key !== p.key))} />{p.name}</label>)}
+        {catalogChoices.map(p => <label className="checkbox-label" key={p.key}><input autoComplete="off" type="checkbox" checked={selectedParameterKeys.includes(p.key)} onChange={e => setSelectedParameterKeys(current => e.target.checked ? [...current, p.key] : current.filter(key => key !== p.key))} />{p.name}</label>)}
         <button type="button" className="btn-secondary" disabled={!selectedParameterKeys.length} onClick={() => {
           const chosen = catalogChoices.filter(p => selectedParameterKeys.includes(p.key) && !parameters.some(existing => existing.key === p.key));
           setParameters([...parameters, ...chosen]);
@@ -813,7 +870,7 @@ export function BomPanel({
                 onChange={v => setRules(rules.map((x, j) => j === i ? { ...x, expression: v } : x))} />
               <label>
                 Причина отказа
-                <input
+                <input autoComplete="off"
                   className="input"
                   value={friendlyMessage(r.message)}
                   onChange={(e) =>
@@ -827,7 +884,7 @@ export function BomPanel({
               </label>
               <button
                 className="btn-ghost"
-                onClick={() => setRules(rules.filter((_, j) => j !== i))}
+                onClick={() => { if (window.confirm(`Удалить правило ${i + 1}?\nИзменение вступит в силу после сохранения спецификации.`)) setRules(rules.filter((_, j) => j !== i)); }}
               >
                 Удалить правило
               </button>
@@ -848,13 +905,13 @@ export function BomPanel({
             <fieldset className="card-nested bom-form" key={index}>
               <legend>Запрет {index + 1}</legend>
               <label>Причина отказа
-                <input className="input" maxLength={512} value={rejection.message}
+                <input autoComplete="off" className="input" maxLength={512} value={rejection.message}
                   onChange={event => setConfigurationRejections(configurationRejections.map((r, i) =>
                     i === index ? { ...r, message: event.target.value } : r))} />
               </label>
               <ConfigurationGroupEditor groups={rejection.groups} parameters={parameters}
                 onChange={groups => setConfigurationRejections(configurationRejections.map((r, i) => i === index ? { ...r, groups } : r))} />
-              <button className="btn-ghost" onClick={() => setConfigurationRejections(configurationRejections.filter((_, i) => i !== index))}>
+              <button className="btn-ghost" onClick={() => { if (window.confirm(`Удалить запрет ${index + 1} «${rejection.message}»?\nИзменение вступит в силу после сохранения спецификации.`)) setConfigurationRejections(configurationRejections.filter((_, i) => i !== index)); }}>
                 Удалить запрет
               </button>
             </fieldset>
@@ -877,7 +934,7 @@ export function BomPanel({
       <details><summary>Комментарий к изменению (необязательно)</summary>
       <label>
         Что изменилось
-        <input
+        <input autoComplete="off"
           className="input"
           maxLength={512}
           value={reason}
@@ -918,7 +975,7 @@ export function BomPanel({
             <p className="hint">Основа: версия {configuration?.revision?.id}. Наследуется состав этой версии, а собственные изменения сохраняются отдельно.</p>
             <label>
               Имя
-              <input
+              <input autoComplete="off"
                 className="input"
                 value={modName}
                 onChange={(e) => setModName(e.target.value)}
@@ -926,7 +983,7 @@ export function BomPanel({
             </label>
             <label>
               Обозначение
-              <input
+              <input autoComplete="off"
                 className="input"
                 value={modShort}
                 onChange={(e) => setModShort(e.target.value)}
@@ -989,7 +1046,7 @@ export function BomPanel({
           </p>
           <label>
             Название исполнения (необязательно)
-            <input
+            <input autoComplete="off"
               className="input"
               value={variantName}
               onChange={(e) => setVariantName(e.target.value)}
@@ -999,7 +1056,8 @@ export function BomPanel({
             parameters={configParams}
             calculations={configuration!.effective?.calculations ?? {}}
             values={values}
-            onChange={setValues}
+            showErrors={configurationAttempted}
+            onChange={next => { setValues(next); setError(""); }}
           />
           <div className="bom-grid">
             <button
@@ -1007,9 +1065,11 @@ export function BomPanel({
               disabled={busy || dirty || !!editor}
               onClick={() =>
                 void run(async () => {
+                  setConfigurationAttempted(true);
                   const generation = ++previewGeneration.current;
                   setPreview("");
                   setPreviewResult(null);
+                  if (Object.keys(configurationErrors(configParams, values)).length) return;
                   const v = await apiPost<{ tree: ResolvedNode; totals: Total[] }>("/api/bom/preview?includeTotals=true", {
                     revisionId: configuration!.revision!.id,
                     name: variantName || "Проверка",
@@ -1031,9 +1091,11 @@ export function BomPanel({
               disabled={busy || dirty || !!editor}
               onClick={() =>
                 void run(async () => {
+                  setConfigurationAttempted(true);
                   const generation = ++previewGeneration.current;
                   setPreview("");
                   setPreviewResult(null);
+                  if (Object.keys(configurationErrors(configParams, values)).length) return;
                   const v = await apiPost<Variant>("/api/bom/variants", {
                     revisionId: configuration!.revision!.id,
                     name: variantName.trim() || (`${name(productId)} — ` + configuration!.parameters.filter(p => !configuration!.effective?.calculations[p.key]).map(p => `${p.name}: ${parameterValue(p, values[p.key] ?? p.default)}`).join(", ")).slice(0, 256),
@@ -1050,7 +1112,7 @@ export function BomPanel({
             </button>
           </div>
           {preview && <p className="success-banner" role="status">{preview}</p>}
-          {previewResult && <>
+          {previewResult && !Object.keys(configurationErrors(configParams, values)).length && <>
             <ConfigurationResult node={previewResult.tree} />
             <h4>Сводные нормы на одно изделие</h4>
             <TotalsTable rows={previewResult.totals} />
@@ -1089,7 +1151,7 @@ export function BomPanel({
           <div className="bom-grid">
             <label>
               Количество изделий
-              <input
+              <input autoComplete="off"
                 className="input"
                 type="number"
                 min="0.000000001"
@@ -1097,6 +1159,7 @@ export function BomPanel({
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
               />
+              {(!Number.isFinite(quantity) || quantity <= 0) && <span className="field-error" role="alert">Количество должно быть больше нуля.</span>}
             </label>
             <label>
               Класс материалов

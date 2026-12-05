@@ -1,3 +1,7 @@
+export class ApiError extends Error {
+  constructor(message: string, public errors: Record<string, string[]> = {}) { super(message); }
+}
+
 async function fetchApi(url: string, options?: RequestInit): Promise<Response> {
   try { return await fetch(url, options); }
   catch { throw new Error("Не удалось связаться с сервером. Проверьте подключение и повторите действие."); }
@@ -16,15 +20,17 @@ function apiBase(): string {
 
 async function parseError(res: Response): Promise<string> {
   const text = await res.text();
-  if (!text) return res.statusText || `HTTP ${res.status}`;
+  if (res.status >= 500) return "Сервер временно недоступен. Повторите запрос позже.";
+  if (!text) return "Не удалось выполнить запрос. Повторите действие.";
   try {
     const j = JSON.parse(text) as { title?: string; message?: string; errors?: Record<string, string[]> };
-    if (j.errors) return Object.entries(j.errors).map(([field, errors]) => `${field}: ${errors.join(" ")}`).join("\n");
+    if (j.errors) throw new ApiError(j.message ?? "Исправьте отмеченные поля.", j.errors);
     if (j.title) return j.title;
     if (typeof j === "object" && j !== null && "message" in j && typeof j.message === "string") {
       return j.message;
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
     /* plain text from API */
   }
   return text;

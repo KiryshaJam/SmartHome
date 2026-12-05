@@ -19,7 +19,7 @@ public class BomOrdersController(AppDbContext db) : ControllerBase
             await service.Lock(); var result = await action(); await tx.CommitAsync(); return Ok(result);
         }
         catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Заказ уже изменён. Обновите страницу." }); }
-        catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
+        catch (ArgumentException e) { return BadRequest(new { message = e.Message, errors = e.Data["errors"] }); }
         catch (InvalidOperationException e) { return Conflict(new { message = e.Message }); }
         catch (OverflowException) { return BadRequest(new { message = "Результат вычисления слишком велик." }); }
     }

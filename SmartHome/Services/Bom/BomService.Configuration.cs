@@ -15,7 +15,22 @@ public sealed partial class BomService
             throw new ArgumentException("Выберите типовое изделие с конфигуратором.");
         var definitions = await db.ClassParameters.FromSqlInterpolated($"SELECT * FROM get_config_params({productId})")
             .Select(x => x.ParameterDefinitionId).ToListAsync();
-        return (await Parameters(productId)).Where(x => definitions.Contains(x.DefinitionId)).ToList();
+        var revision = await Latest(productId);
+        var document = revision == null ? null : await Effective(revision);
+        var groups = document?.ConfigurationRejections.SelectMany(r => r.Groups).ToList() ?? [];
+        return (await Parameters(productId)).Where(x => definitions.Contains(x.DefinitionId))
+            .Select(p =>
+            {
+                var spec = document?.Parameters.SingleOrDefault(x => x.DefinitionId == p.DefinitionId);
+                return p with
+                {
+                    Required = p.Required || spec?.Required == true,
+                    Min = spec?.Min is decimal min ? p.Min is decimal ownMin ? Math.Max(min, ownMin) : min : p.Min,
+                    Max = spec?.Max is decimal max ? p.Max is decimal ownMax ? Math.Min(max, ownMax) : max : p.Max,
+                    EnumIds = spec != null && p.Type == 5 ? p.EnumIds.Intersect(spec.EnumIds).ToArray() : p.EnumIds,
+                    ForbiddenGroups = groups
+                };
+            }).ToList();
     }
 
     public async Task<ProductVariant> CreateCatalogVariant(int productId, Dictionary<string, JsonElement> supplied, string? name, int? revisionId = null)
@@ -46,6 +61,18 @@ public sealed partial class BomService
         var values = supplied.ToDictionary();
         foreach (var p in config)
             if (!values.ContainsKey(p.Key) && p.Default is { } value && value.ValueKind != JsonValueKind.Null) values[p.Key] = value;
+        foreach (var p in config)
+        {
+            if (!values.TryGetValue(p.Key, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                if (p.Required) throw new ArgumentException($"Заполните обязательный параметр {p.Name} ({p.Key}).");
+                continue;
+            }
+            var typed = Typed(p, value);
+            ValidateType(p, typed);
+            if (typed is decimal n && (p.Min is decimal min && n < min || p.Max is decimal max && n > max || p.Type == 5 && !p.EnumIds.Contains((int)n)))
+                throw new ArgumentException($"Значение параметра {p.Name} ({p.Key}) вне допустимого диапазона или перечисления.");
+        }
         return values;
     }
 

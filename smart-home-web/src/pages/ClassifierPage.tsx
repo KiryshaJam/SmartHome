@@ -1,3 +1,4 @@
+import { ValidatedForm } from "../components/ValidatedForm";
 import { ClassNodeActions } from "../components/ClassNodeActions";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../api/client";
@@ -75,6 +76,7 @@ function TreeBranch({
 }
 
 export function ClassifierPage() {
+  const [attempt, setAttempt] = useState(0);
   const [roots, setRoots] = useState<ClassNodeDto[] | null>(null);
   const [treeByRoot, setTreeByRoot] = useState<Record<number, TreeNodeDto>>({});
   const loadedRootsRef = useRef(new Set<number>());
@@ -112,7 +114,7 @@ export function ClassifierPage() {
       try {
         const [r, m] = await Promise.all([
           apiGet<ClassNodeDto[]>("/api/classnodes/roots"),
-          apiGet<MeasureUnitDto[]>("/api/measure-units").catch(() => [] as MeasureUnitDto[]),
+          apiGet<MeasureUnitDto[]>("/api/measure-units"),
         ]);
         if (!cancelled) {
           setRoots(r);
@@ -138,7 +140,7 @@ export function ClassifierPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   async function loadTree(rootId: number) {
     setLoadingTreeId(rootId);
@@ -220,7 +222,7 @@ export function ClassifierPage() {
           Кликните по узлу, чтобы выбрать родителя для нового класса. Можно добавить корневой узел или ветвь ниже выбранного.
         </p>
       </header>
-      {err && <div className="error-banner">{err}</div>}
+      {err && <div className="error-banner" role="alert">{err} <button type="button" onClick={() => { setErr(null); setAttempt(x => x + 1); void refreshTrees().catch(e => setErr(e.message)); }}>Повторить загрузку</button></div>}
       {selectedNodeId != null && <ClassNodeActions key={selectedNodeId} id={selectedNodeId} onSaved={async () => { await refreshTrees(); setSelectedNodeId(null); }} />}
       <div className="card">
         {loadingRoots && <div className="hint">Загрузка корней…</div>}
@@ -286,7 +288,7 @@ export function ClassifierPage() {
         </div>
         {parentMode === "under" && (
           <p className="hint" style={{ marginBottom: "0.75rem" }}>
-            Родитель: {selectedLabel ?? "не выбран — кликните узел в дереве выше"}
+            Родитель: {selectedLabel ?? "не выбран — выберите узел в дереве классов"}
           </p>
         )}
         {parentMode === "root" && (
@@ -294,18 +296,18 @@ export function ClassifierPage() {
             Узел будет создан без родителя (ещё один корень рядом с «Умный дом»).
           </p>
         )}
-        <form style={{ display: "grid", gap: "0.65rem" }} onSubmit={(e) => void handleCreateNode(e)}>
+        <ValidatedForm style={{ display: "grid", gap: "0.65rem" }} onSubmit={(e) => void handleCreateNode(e)}>
           <div>
             <label>Название</label>
-            <input className="input" required value={nnName} onChange={(e) => setNnName(e.target.value)} />
+            <input autoComplete="off" className="input" required value={nnName} onChange={(e) => setNnName(e.target.value)} />
           </div>
           <div>
             <label>Краткое имя (уникальное)</label>
-            <input className="input" required value={nnShort} onChange={(e) => setNnShort(e.target.value)} />
+            <input autoComplete="off" className="input" required value={nnShort} onChange={(e) => setNnShort(e.target.value)} />
           </div>
           <div style={{ maxWidth: "160px" }}>
             <label>Порядок сортировки</label>
-            <input
+            <input autoComplete="off"
               className="input mono"
               type="number"
               value={nnSort}
@@ -313,7 +315,7 @@ export function ClassifierPage() {
             />
           </div>
           <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <input type="checkbox" checked={nnTerminal} onChange={(e) => setNnTerminal(e.target.checked)} />
+            <input autoComplete="off" type="checkbox" checked={nnTerminal} onChange={(e) => setNnTerminal(e.target.checked)} />
             Конечный класс (категория устройств)
           </label>
           {nnTerminal && (
@@ -336,7 +338,7 @@ export function ClassifierPage() {
           <button type="submit" className="btn-warm" disabled={saving}>
             {saving ? "Создание…" : "Создать узел"}
           </button>
-        </form>
+        </ValidatedForm>
       </div>
     </div>
   );

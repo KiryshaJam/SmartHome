@@ -81,7 +81,7 @@ public class EnumValuesController : ControllerBase
             .AnyAsync(x => x.EnumClassId == enumClassId && x.SortOrder == dto.SortOrder);
 
         if (sortOrderExists)
-            return BadRequest($"Позиция с SortOrder={dto.SortOrder} уже существует в этом перечислении.");
+            return BadRequest(new { message = "Этот номер порядка уже занят.", errors = new Dictionary<string, string[]> { ["sortOrder"] = ["Этот номер порядка уже занят."] } });
 
         var duplicateExists = await IsDuplicateValue(enumClassId, enumClass.ValueType, dto);
         if (duplicateExists)

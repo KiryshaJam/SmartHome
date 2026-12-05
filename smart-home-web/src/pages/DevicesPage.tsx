@@ -1,3 +1,4 @@
+import { ValidatedForm } from "../components/ValidatedForm";
 import { ProductConfiguration } from "../components/ProductConfiguration";
 import { ProductRoutePrice } from "../components/ProductRoutePrice";
 import { useConfirmLeave } from "../components/UnsavedChanges";
@@ -150,7 +151,7 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
   }
 
   async function handleDelete(id: number) {
-    if (!confirmLeave() || !confirm("Удалить изделие из каталога?")) return;
+    if (!confirmLeave() || !confirm(`Удалить изделие «${products?.find(p => p.id === id)?.name ?? id}» из каталога?\nЭто действие нельзя отменить.`)) return;
     setErr(null);
     try {
       await apiDelete(`/api/products/${id}`);
@@ -182,18 +183,18 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
           {createOpen ? "Закрыть форму" : "Добавить изделие"}
         </button>
       </header>
-      {err && <div className="error-banner">{err}</div>}
+      {err && <div className="error-banner" role="alert">{err} <button type="button" onClick={() => { setErr(null); void Promise.all([loadProducts(), apiGet<ClassNodeDto[]>("/api/classnodes/leaves?productOnly=true").then(setLeaves)]).catch(e => setErr(e.message)); }}>Повторить загрузку</button></div>}
 
       {createOpen && (
-        <form className="card" style={{ display: "grid", gap: "0.75rem", maxWidth: "480px" }} onSubmit={(e) => void handleCreate(e)}>
+        <ValidatedForm className="card" style={{ display: "grid", gap: "0.75rem", maxWidth: "480px" }} onSubmit={(e) => void handleCreate(e)}>
           <div style={{ fontWeight: 600 }}>Новое изделие</div>
           <div>
             <label htmlFor="dn">Название</label>
-            <input id="dn" className="input" required value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input autoComplete="off" id="dn" className="input" required value={newName} onChange={(e) => setNewName(e.target.value)} />
           </div>
           <div>
             <label htmlFor="ds">Краткое имя</label>
-            <input id="ds" className="input" required value={newShort} onChange={(e) => setNewShort(e.target.value)} />
+            <input autoComplete="off" id="ds" className="input" required value={newShort} onChange={(e) => setNewShort(e.target.value)} />
           </div>
           <div>
             <label htmlFor="dc">Класс (конечный)</label>
@@ -214,7 +215,7 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
           <button type="submit" className="btn-primary" disabled={saving}>
             Сохранить
           </button>
-        </form>
+        </ValidatedForm>
       )}
 
       <div className="devices-layout">
@@ -225,7 +226,7 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
               {products ? `${products.length} шт.` : ""}
             </span>
           </div>
-          <div style={{ padding: ".75rem" }}><label>Найти изделие<input className="input" value={catalogQuery} placeholder="Название изделия или класс" onChange={e => setCatalogQuery(e.target.value)} /></label></div>
+          <div style={{ padding: ".75rem" }}><label>Найти изделие<input autoComplete="off" className="input" value={catalogQuery} placeholder="Название изделия или класс" onChange={e => setCatalogQuery(e.target.value)} /></label></div>
           <div className="table-wrap" style={{ border: "none", maxHeight: "min(70vh, 720px)" }}>
             <table className="data">
               <thead>
@@ -236,6 +237,7 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
                 </tr>
               </thead>
               <tbody>
+                {products && !products.some(p => `${p.name} ${p.shortName} ${p.classNodeName}`.toLocaleLowerCase("ru-RU").includes(catalogQuery.trim().toLocaleLowerCase("ru-RU"))) && <tr><td colSpan={3}>Ничего не найдено</td></tr>}
                 {products?.filter(p => `${p.name} ${p.shortName} ${p.classNodeName}`.toLocaleLowerCase("ru-RU").includes(catalogQuery.trim().toLocaleLowerCase("ru-RU"))).map((p) => (
                   <tr
                     key={p.id}
@@ -271,7 +273,7 @@ export function DevicesPage({ initialId = null, onOpenRoute }: { initialId?: num
 
         <div ref={cardElement} className="card" style={{ minHeight: "280px" }}>
           {selectedId && <button type="button" className="btn-ghost back-to-catalog" onClick={() => catalogElement.current?.scrollIntoView({ block: "start", behavior: "smooth" })}>← Вернуться к списку изделий</button>}
-          {!selectedId && <div className="hint">Выберите изделие слева.</div>}
+          {!selectedId && <div className="hint">Выберите изделие в каталоге.</div>}
           {selectedId && loadingCard && <div className="hint">Загрузка карточки…</div>}
           {selectedId && !loadingCard && card && card.id === selectedId && selectedProduct && (
             <ProductCardView key={card.id}
@@ -430,7 +432,7 @@ function AddParameterToClassSection({
         Сначала список свойств задаётся в справочниках, здесь вы подключаете его к классу и группе на карточке.
       </p>
       {formErr && <div className="error-banner" style={{ marginBottom: "0.5rem" }}>{formErr}</div>}
-      <form style={{ display: "grid", gap: "0.55rem", maxWidth: "480px" }} onSubmit={(e) => void submit(e)}>
+      <ValidatedForm style={{ display: "grid", gap: "0.55rem", maxWidth: "480px" }} onSubmit={(e) => void submit(e)}>
         <div>
           <label>Описание параметра</label>
           <select
@@ -465,7 +467,7 @@ function AddParameterToClassSection({
         </div>
         <div style={{ maxWidth: "140px" }}>
           <label>Порядок</label>
-          <input
+          <input autoComplete="off"
             className="input mono"
             type="number"
             value={sortOrder}
@@ -473,7 +475,7 @@ function AddParameterToClassSection({
           />
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <input type="checkbox" checked={req} onChange={(e) => setReq(e.target.checked)} />
+          <input autoComplete="off" type="checkbox" checked={req} onChange={(e) => setReq(e.target.checked)} />
           Обязательный
         </label>
         {selDef &&
@@ -481,7 +483,7 @@ function AddParameterToClassSection({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
               <div>
                 <label>Мин.</label>
-                <input
+                <input autoComplete="off"
                   className="input mono"
                   type="number"
                   step="any"
@@ -491,7 +493,7 @@ function AddParameterToClassSection({
               </div>
               <div>
                 <label>Макс.</label>
-                <input
+                <input autoComplete="off"
                   className="input mono"
                   type="number"
                   step="any"
@@ -504,7 +506,7 @@ function AddParameterToClassSection({
         <button type="submit" className="btn-primary" disabled={busy}>
           {busy ? "Добавление…" : "Добавить параметр к классу"}
         </button>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }
@@ -549,7 +551,7 @@ function ProductCardView({
         </div>
       </div>
       <p className="hint">Вид: {["Обычное изделие", "Типовое изделие с конфигуратором", "Конкретное исполнение"][product.kind ?? 0]}{product.baseProductId ? ` · Базовое изделие #${product.baseProductId} · Параметры зафиксированы` : ""}</p>
-      {product.kind !== 2 && <ProductRoutePrice key={`${product.id}:${product.purchasePrice}`} product={product} onSaved={onSaved} onOpenRoute={onOpenRoute} />}
+      {product.kind !== 2 && <ProductRoutePrice key={product.id} product={product} onSaved={onSaved} onOpenRoute={onOpenRoute} />}
       {product.kind === 1 && <ProductConfiguration key={`config-${product.id}`} productId={product.id} onCreated={onSaved} />}
       {product.kind !== 2 && <BomPanel key={product.id} productId={product.id} onCreated={onSaved} />}
       <details className="catalog-parameters">
@@ -644,7 +646,7 @@ function ParameterRow({
   }
 
   async function clearValue() {
-    if (!confirm("Сбросить значение параметра?")) return;
+    if (!confirm(`Сбросить значение параметра «${param.parameterName}»?\nСохранённое значение будет удалено.`)) return;
     setBusy(true);
     setErr(null);
     try {

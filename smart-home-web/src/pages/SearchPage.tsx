@@ -1,3 +1,4 @@
+import { ValidatedForm } from "../components/ValidatedForm";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apiGet, apiPost } from "../api/client";
 import type {
@@ -88,8 +89,8 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
       try {
         const v = await apiGet<EnumValueDto[]>(`/api/enum-classes/${selectedParam.enumClassId}/values`);
         if (!cancelled) setEnumOptions(v);
-      } catch {
-        if (!cancelled) setEnumOptions([]);
+      } catch (e) {
+        if (!cancelled) { setEnumOptions([]); setErr(e instanceof Error ? e.message : "Не удалось загрузить значения перечисления."); }
       }
     })();
     return () => {
@@ -103,8 +104,8 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
     setLoading(false);
   }, [classId, paramId, withDesc, intV, numFrom, numTo, strContains, dateFrom, dateTo, enumId]);
 
-  async function runSearch(e: FormEvent) {
-    e.preventDefault();
+  async function runSearch(e?: FormEvent) {
+    e?.preventDefault();
     if (classIdNum == null) return;
     const version = ++searchVersion.current;
     setLoading(true);
@@ -157,9 +158,17 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
           Выберите класс изделия и при необходимости уточните фильтр по одному из параметров этого класса.
         </p>
       </header>
-      {err && <div className="error-banner">{err}</div>}
+      {err && <div className="error-banner" role="alert">{err} <button type="button" disabled={loading} onClick={() => {
+        setErr(null);
+        void (async () => {
+          if (!leaves) setLeaves(await apiGet<ClassNodeDto[]>("/api/classnodes"));
+          if (classIdNum != null && !params) setParams(await apiGet<ClassParameterDto[]>(`/api/classnodes/${classIdNum}/parameters`));
+          if (selectedParam?.enumClassId) setEnumOptions(await apiGet<EnumValueDto[]>(`/api/enum-classes/${selectedParam.enumClassId}/values`));
+          if (params) await runSearch();
+        })().catch(e => setErr(e.message));
+      }}>Повторить запрос</button></div>}
 
-      <form className="card" style={{ display: "grid", gap: "0.85rem", maxWidth: "560px" }} onSubmit={(e) => void runSearch(e)}>
+      <ValidatedForm className="card" style={{ display: "grid", gap: "0.85rem", maxWidth: "560px" }} onSubmit={(e) => void runSearch(e)}>
         <div>
           <label htmlFor="sc">Класс изделия</label>
           <select disabled={loading}
@@ -176,7 +185,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
           </select>
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <input type="checkbox" checked={withDesc} onChange={(e) => setWithDesc(e.target.checked)} />
+          <input autoComplete="off" type="checkbox" checked={withDesc} onChange={(e) => setWithDesc(e.target.checked)} />
           Учитывать подклассы (потомков)
         </label>
         <div>
@@ -211,7 +220,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
             {selectedParam.valueType === ParameterValueTypes.Integer && (
               <div>
                 <label>Значение</label>
-                <input
+                <input autoComplete="off"
                   className="input mono"
                   type="number"
                   step={1}
@@ -224,7 +233,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
                 <div>
                   <label>От</label>
-                  <input
+                  <input autoComplete="off"
                     className="input mono"
                     type="number"
                     step="any"
@@ -234,7 +243,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
                 </div>
                 <div>
                   <label>До</label>
-                  <input
+                  <input autoComplete="off"
                     className="input mono"
                     type="number"
                     step="any"
@@ -247,14 +256,14 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
             {selectedParam.valueType === ParameterValueTypes.String && (
               <div>
                 <label>Содержит текст</label>
-                <input className="input" value={strContains} onChange={(e) => setStrContains(e.target.value)} />
+                <input autoComplete="off" className="input" value={strContains} onChange={(e) => setStrContains(e.target.value)} />
               </div>
             )}
             {selectedParam.valueType === ParameterValueTypes.DateTime && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
                 <div>
                   <label>С даты</label>
-                  <input
+                  <input autoComplete="off"
                     className="input mono"
                     type="datetime-local"
                     value={dateFrom}
@@ -263,7 +272,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
                 </div>
                 <div>
                   <label>По дату</label>
-                  <input
+                  <input autoComplete="off"
                     className="input mono"
                     type="datetime-local"
                     value={dateTo}
@@ -298,7 +307,7 @@ export function SearchPage({ onOpenProduct }: { onOpenProduct: (id: number) => v
         <button type="submit" className="btn-primary" disabled={loading || classIdNum == null || params === null}>
           {loading ? "Поиск…" : "Найти"}
         </button>
-      </form>
+      </ValidatedForm>
 
       {results && (
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>

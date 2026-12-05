@@ -45,7 +45,7 @@ public sealed partial class BomService
         return BomJson.Decode<ResolvedNode>(tree);
     }
 
-    public async Task<object> Preview(VariantWrite input)
+    public async Task<object> Preview(VariantWrite input, bool includeTotals = true)
     {
         var revision = await Revision(input.RevisionId);
         var kind = await db.Products.Where(p => p.Id == revision.ProductId).Select(p => p.Kind).SingleAsync();
@@ -59,6 +59,7 @@ public sealed partial class BomService
             throw new ArgumentException("У обычного изделия нет пользовательской конфигурации.");
 
         var tree = await Resolve(revision.Id, values);
+        if (!includeTotals) return tree;
         var totals = await Scalar<string>("""
             SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.name,t.unit_id,t.product_id),'[]'::jsonb)::text
             FROM bom_configuration_totals(@tree) t
