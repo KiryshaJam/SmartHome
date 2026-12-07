@@ -77,10 +77,10 @@ export function Dashboard({ onNavigate }: { onNavigate: (v: AppView) => void }) 
             Классификатор
           </button>
           <button type="button" className="btn-secondary" onClick={() => onNavigate("schema")}>
-            Справочники параметров
+            Справочники
           </button>
-          <button type="button" className="btn-warm" onClick={() => onNavigate("devices")}>
-            Каталог устройств
+          <button type="button" className="btn-secondary" onClick={() => onNavigate("devices")}>
+            Изделия
           </button>
           <button type="button" className="btn-secondary" onClick={() => onNavigate("orders")}>
             Заказы
@@ -89,7 +89,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (v: AppView) => void }) 
             Маршруты
           </button>
           <button type="button" className="btn-ghost" onClick={() => onNavigate("search")}>
-            Поиск с фильтром
+            Поиск
           </button>
         </div>
       </div>
